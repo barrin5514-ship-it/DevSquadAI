@@ -55,6 +55,7 @@ test('retrying a saved package loader failure runs the same independent files an
  const runTests=f.s.workers.tests.bind(f.s.workers),repo=f.s.root(f.project.id);
  let runs=0;
  f.s.workers.tests=async(folder,signal,emit,options)=>{
+  if(options?.builderSmoke)return runTests(folder,signal,emit,options);
   runs++;
   if(runs!==1)return runTests(folder,signal,emit,options);
   const revisionHash=repo.fingerprint();

@@ -38,13 +38,13 @@ test('normal Send lets all three roles search and read the same project beyond t
    return {report:'Read the definition.',files:[],review:null,contextRequests:[{operation:'read',path:target}]};
   }
   assert.ok(packet.contextResults.flat().some(item=>item.content===rule));
-  if(packet.phase==='builder')return {report:'Builder used the saved multiplier.',files:[{path:'app.mjs',content:'import {multiplier} from "./src/z-rule.mjs"; export const value=multiplier*2;'}]};
+  if(packet.phase==='builder')return {report:'Builder used the saved multiplier.',methodEvidence:{mainCheck:'saved multiplier',dataBoundary:'Disposable fixture files only.'},files:[{path:'app.mjs',content:'import {multiplier} from "./src/z-rule.mjs"; export const value=multiplier*2;'},{path:'builder.test.mjs',content:'// simulated smoke source'}]};
   assert.ok(packet.projectContext.paths.includes('app.mjs'));
-  if(packet.phase==='tester')return {report:'Independent test uses the same source.',files:[{path:'app.test.mjs',content:'import {test} from "node:test"; import assert from "node:assert/strict"; import {value} from "./app.mjs"; test("saved multiplier",()=>assert.equal(value,74));'}]};
+  if(packet.phase==='tester')return {report:'Independent test uses the same source.',methodEvidence:{testPlan:'Check the requested multiplier independently.',failureCheck:'saved multiplier'},files:[{path:'app.test.mjs',content:'import {test} from "node:test"; import assert from "node:assert/strict"; import {value} from "./app.mjs"; test("saved multiplier",()=>assert.equal(value,74));'}]};
   assert.equal(packet.testResults.passed,true);
   assert.ok(packet.projectContext.paths.includes('app.test.mjs'));
   return {report:'Reviewed actual files and test evidence.',files:[],review:{...packet.reviewBinding,decision:'approved',summary:'Evidence reviewed.',findings:[]}};
- },async tests(){return {executed:true,passed:true,count:1,failed:0,summary:'Simulated runner evidence'};}};
+ },async tests(){return {executed:true,passed:true,exitCode:0,count:1,failed:0,summary:'Simulated runner evidence',names:[{name:'saved multiplier',passed:true}]};}};
  const {studio,project,repo}=fixture(t,workers);
  const old=repo.snapshot(24000);
  assert.equal(old.truncated,true);

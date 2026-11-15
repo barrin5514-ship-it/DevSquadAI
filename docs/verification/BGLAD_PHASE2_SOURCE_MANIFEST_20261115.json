@@ -1,0 +1,1663 @@
+{
+ "project": "Dev Squad AI",
+ "repository": "https://github.com/barrin5514-ship-it/DevSquadAI",
+ "branch": "feature/workspace-ui-redesign",
+ "head": "5790f5c6184ac0fd999325b7aa40166996b4d9a9",
+ "generatedAt": "2026-11-15T20:00:03.230Z",
+ "generatedAtLocal": "11/15/2026, 3:00:03 PM EST",
+ "workingTreeDirty": true,
+ "phaseGate": "Phase 2 — Gate 2B scenarios 1-6 plus G2B-1 follow-up (documentation checkpoint)",
+ "hashAlgorithm": "SHA-256",
+ "scope": {
+  "description": "Current post-test local source and regression-test snapshot used to identify the implementation under review.",
+  "includedRoots": [
+   "src/",
+   "tests/",
+   "scripts/test-serial.js",
+   "package.json",
+   "pilot-prep/weekend-time-budget-helper/dry-run.test.mjs"
+  ],
+  "fileCount": 269,
+  "trackedFiles": 249,
+  "untrackedFiles": 20,
+  "excludes": [
+   "node_modules/",
+   "data/",
+   "backups/",
+   "workspaces/",
+   "docs/",
+   ".git/",
+   ".env",
+   "*.sqlite*",
+   "production credentials and logs",
+   "generated temporary evidence outside the repository"
+  ]
+ },
+ "relationshipToTestRun": {
+  "reportedRun": "925/925 full Windows serial suite, 2026-11-15 01:20:49 ET, exit 0, duration 640.3 s (log: %TEMP%/devsquad-bglad-g2b1-full-serial-20261115.log)",
+  "previousAcceptedRun": "923/923 full Windows serial suite, 2026-11-14 12:41:10 ET, exit 0, duration 1077.4 s (log: %TEMP%/devsquad-bglad-g1b-full-serial-20261114.log)",
+  "note": "This manifest was generated AFTER the 925-test run. No full-tree hash manifest was captured during that run, so these hashes do not cryptographically prove the exact tree tested at that time; they are corroborated by unchanged file modification times and the previously recorded project-studio.js hash prefix 9A871B3A."
+ },
+ "provenanceLimitations": [
+  "Post-test manifest; not a run-time attestation.",
+  "Hashes cover implementation/test inputs but exclude data, credentials, logs, node_modules and documentation.",
+  "Working tree contains pre-existing unrelated modifications; tracked/untracked classification reflects the current Git index only.",
+  "No independent dynamic execution of the full suite by a separate reviewer exists."
+ ],
+ "files": [
+  {
+   "path": "package.json",
+   "size": 564,
+   "sha256": "d8588f70094a983c9d1a52afe54d2900c1612151c865b05767c56e8680c4f0d3",
+   "tracked": true
+  },
+  {
+   "path": "pilot-prep/weekend-time-budget-helper/dry-run.test.mjs",
+   "size": 4163,
+   "sha256": "695f4d10dc5d05efc84a6a03b57a65d573a739e7b86b65282e758796df3db09c",
+   "tracked": true
+  },
+  {
+   "path": "scripts/test-serial.js",
+   "size": 1126,
+   "sha256": "6cf21465d1af21a0de082713aef92e7387355fc6a3da2bc530cb2c4a93e2215a",
+   "tracked": true
+  },
+  {
+   "path": "src/agents/registry.js",
+   "size": 946,
+   "sha256": "eca2c632c37c8fa28594280908394792f88dfc0606c0ec7593c7fe6e14622178",
+   "tracked": true
+  },
+  {
+   "path": "src/app.js",
+   "size": 6198,
+   "sha256": "fedc06536bcf62a3b8e653aa3b7d54f3b259f6210198cf508e1c25c9d1d8812f",
+   "tracked": true
+  },
+  {
+   "path": "src/config/index.js",
+   "size": 3036,
+   "sha256": "156767fbb8f0edc1029d81b7a9494f30841b202c67e73fd35af9421b5a99d32e",
+   "tracked": true
+  },
+  {
+   "path": "src/controllers/api.js",
+   "size": 1867,
+   "sha256": "354ff54211d3378dab8d24363b76664223ac82df26ec934451958c15fd69cbff",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/class-demo-ui.js",
+   "size": 3409,
+   "sha256": "119a5767ca353fad4e71a0f5e22633fb2a1514ef1358a46536ac9da0560bb570",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/class-demo.html",
+   "size": 2547,
+   "sha256": "3d6bd67fc39fab1e074e0c0b19b740fc620d1657a49f66eb0747e8ee449fab48",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/code-view.js",
+   "size": 3612,
+   "sha256": "884b4732944ac716b52a83bf88118517ba506df40f92e6cbcf1169b413886d34",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/conversations.js",
+   "size": 66856,
+   "sha256": "a73fc44b58136113d350087d1c62e2b6a97c81a45a60d03406f31f0311a6b1f8",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/dashboard.css",
+   "size": 106560,
+   "sha256": "c4eb6dd20052ecb43a16275f5f01a94c1c78e93c317a4e8371c03fa317eed169",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/dashboard.js",
+   "size": 37957,
+   "sha256": "e0ad496d9a490948a399b68aff2fcab661a7a13bf4f8aa5d5b3a047fb62f3333",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/development.js",
+   "size": 15673,
+   "sha256": "582448bc007ffdbf973639a2b36c46a8cf6029a0d051d5934b0906a99e4fbf43",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/file-explorer.js",
+   "size": 8253,
+   "sha256": "25526a63276f9fca62dc11032028597375fe88dd1965d7fcaa9672543beb0826",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/history.js",
+   "size": 8377,
+   "sha256": "a3494a8f1704f307488b1dd0789837c049fb3c0ca36347b13a22f1d01616ae81",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/index.html",
+   "size": 4126,
+   "sha256": "9ffb2e8245f5a7988174abb2265f19ff0dbc3a8969d2fd689f2dee1467dd7c22",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/live-workspace.js",
+   "size": 8119,
+   "sha256": "6bda56a093cc9c6b9d356612eaadad105d8544be4b38c98cac403e164148ff50",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/output.js",
+   "size": 4350,
+   "sha256": "5e2b1888116799138556e6dee12fb37d2f07dd27bf06d1575de73799d5bd5490",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/preview.js",
+   "size": 6831,
+   "sha256": "1c6bf26576efba1cf6f6cb2df3e94aabf58571d670af2e69e9caede034da7de8",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/project-navigation.js",
+   "size": 11870,
+   "sha256": "8c961618fd4eeaf251cf6e96ae2fb253eb446cc4746ff6d0206c49900041ee6d",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/projects.js",
+   "size": 14628,
+   "sha256": "5140b5a065a554b633d6cdf8fe929607249ff5ebb80e127a6f081e689cefb784",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/roles.js",
+   "size": 6715,
+   "sha256": "fc12d855757e2589e5c7d970b99b5d77901875dc1a5723a97f6894acbd2dcdd5",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/style-preview.css",
+   "size": 10705,
+   "sha256": "15b57e8ea07d645191d9ea39a8ca11adcc79a24fd3463df1f5e1d4e120a4d700",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/style-preview.html",
+   "size": 14993,
+   "sha256": "70a89bbe470609227220229190e1800661bbe852925fb6379fe93b07f53438a5",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/workspace-controls.js",
+   "size": 4289,
+   "sha256": "20e38c766b4975789e39b9b197a751755613c89d6bf789afa87f36eb2f6ea19a",
+   "tracked": true
+  },
+  {
+   "path": "src/dashboard/workspace-shell.js",
+   "size": 21180,
+   "sha256": "afc90a7f79dc70368207208ff99f3a22f8f2cbd15ec7e14061f6fe6d76088bad",
+   "tracked": true
+  },
+  {
+   "path": "src/database/index.js",
+   "size": 1693,
+   "sha256": "6e816519b57da4beb9f5a4ec902a471069310a3375c45a26f72088538f6f1fc1",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/001_foundation.sql",
+   "size": 3114,
+   "sha256": "b83071702a667a518647b16c3c8e581f1d3efbb62e4c972d138102f675aa6058",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/002_ai_learning.sql",
+   "size": 6890,
+   "sha256": "d24ac744da75bcdf7d39d7b3b80225b9872a72c2a5cd4062f7cbbbea0c189f25",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/003_team.sql",
+   "size": 1826,
+   "sha256": "071c7926715c4ab47c8aa73512490df1a337bb30fd3dff68a7fd397afdc80ee7",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/004_checkpoints.sql",
+   "size": 1680,
+   "sha256": "f18a961040d470b7f7f161a36c01ca8e8f5c5d348ec216d503a4f156af66bffd",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/005_senior_reviews.sql",
+   "size": 2690,
+   "sha256": "1c526c826388e70dd0a4b32859acf74426229fd4e90cbb9a7749f4c976a30689",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/006_scoped_paid_review.sql",
+   "size": 1119,
+   "sha256": "fe7af48ce11d6d33ee6c7a86a8a5217344bb9272525786892f713b061832206a",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/007_shared_jobs.sql",
+   "size": 930,
+   "sha256": "ca6ace0aab54d30631e40d1450f941ccd45a441d60b463770018b60a61112a62",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/008_connection_checks.sql",
+   "size": 494,
+   "sha256": "19f589d893ffe0eba8b3f32788acfda3fc8c5d83175b81a9a84f7d780b787a2d",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/009_paid_hello.sql",
+   "size": 987,
+   "sha256": "586ae106c6ad1b3038dbb68e5889eb3d486893bd7e95335344b6e4d215d51487",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/010_messenger.sql",
+   "size": 2018,
+   "sha256": "88464002afa63ffc19e81d68ec7f2345376e0268e9146d0a734aa26aac00b1de",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/011_demo_workers.sql",
+   "size": 1609,
+   "sha256": "2c8f88b49c1db0ae3820b42e5b1cab7ff14b6a7464647359dc28121c3b0c2e0a",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/012_demo_review_import.sql",
+   "size": 1108,
+   "sha256": "f112253351bfdcc645042ab417e23300b6e23ed38d69b751e918aa1e3b2cde67",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/013_project_studio.sql",
+   "size": 1335,
+   "sha256": "8309a675c45c759ad2915402703467480a6b4f7e79686cb5631aa37268663be7",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/014_project_connections.sql",
+   "size": 564,
+   "sha256": "4a127faac57e0b1a13a455ac92293cf1b5d3b9c5f38bd51705c9ac535692763b",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/015_workspace_file_actions.sql",
+   "size": 1175,
+   "sha256": "dde1666d60844c71ff3a6efc99277e60c4430100b5436ffca191df13e7a46cbb",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/016_studio_roles.sql",
+   "size": 283,
+   "sha256": "d10b650db933e5faf48835b34d3240040576abf1847040a4818f50e2ba8a2865",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/017_studio_execution.sql",
+   "size": 959,
+   "sha256": "bc4da390575a7eb301c051d34ff0e5a3bdf3881218acb9a54b4d7af543766f20",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/018_studio_deepseek_verification.sql",
+   "size": 255,
+   "sha256": "d84da50e58262e54f15f8ed9629db39669d1638924fcb927db764fc0b7302c0b",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/019_studio_handoffs.sql",
+   "size": 665,
+   "sha256": "525c93fd3d322229b3aef39f7df4a5132af2f5c6d261d7cab7575ddc5129086a",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/020_project_deletions.sql",
+   "size": 308,
+   "sha256": "3b04f32117959147e8a248dee9398c2889ba5241dbdff06b6a8bc025781867db",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/021_studio_retry_requests.sql",
+   "size": 513,
+   "sha256": "baac7a225e3737e42196b5b09b56fb87d63bcfb0e3a52292f199bb8c9561a93f",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/022_studio_retry_new_mode.sql",
+   "size": 802,
+   "sha256": "3a6a75c9612fde9709a871be495dda128ca8f6f4250b04de0e2e0219775b93bb",
+   "tracked": true
+  },
+  {
+   "path": "src/database/migrations/023_project_test_settings.sql",
+   "size": 166,
+   "sha256": "99d32a164d7bea3bef5930269eb19556837844eccdab52d90255a7203da3fe09",
+   "tracked": true
+  },
+  {
+   "path": "src/middleware/ai-validation.js",
+   "size": 822,
+   "sha256": "cf9e8123b27f658b511190872b7e641952f3ae64e69e778cf9c6f95ec078f92c",
+   "tracked": true
+  },
+  {
+   "path": "src/middleware/errors.js",
+   "size": 512,
+   "sha256": "4ba70cc72f4bd276fe60e859e70b495f441c39e5b614ff49e5ef193b11a42282",
+   "tracked": true
+  },
+  {
+   "path": "src/middleware/validation.js",
+   "size": 706,
+   "sha256": "c80c805897672105e60e4009f0976173b5ea64e1bbe3b4e2b93ce0e1aa314da6",
+   "tracked": true
+  },
+  {
+   "path": "src/models/store.js",
+   "size": 3985,
+   "sha256": "b67f80d255196ca02386b1b546bc2acd11b83681a00f9a7acac121b5d087f1ab",
+   "tracked": true
+  },
+  {
+   "path": "src/orchestrator/generation.js",
+   "size": 11117,
+   "sha256": "d3a5af8479c4cb6eab0236220254060d7974b898c4cc9ca458d94f5b1a13716c",
+   "tracked": true
+  },
+  {
+   "path": "src/orchestrator/handoffs.js",
+   "size": 7911,
+   "sha256": "e87e1c8a42ac45a71776ebee3202866e967bf1705c690e5b939f50c59c64f1d3",
+   "tracked": true
+  },
+  {
+   "path": "src/orchestrator/recovery.js",
+   "size": 420,
+   "sha256": "af80d19804b498727ed7c9580f7525fcbe36f07d89f82c755581a453ffadd0d9",
+   "tracked": true
+  },
+  {
+   "path": "src/orchestrator/routing.js",
+   "size": 746,
+   "sha256": "2f31b7701ffd9e10f4c257e92409f0c922e051da669f769947f6ca2e314e7900",
+   "tracked": true
+  },
+  {
+   "path": "src/orchestrator/team-models.js",
+   "size": 1678,
+   "sha256": "ac4c34d981f815c27219aa1fe60e956f70bec0a9913fc36a1ad0d77d3df492f6",
+   "tracked": true
+  },
+  {
+   "path": "src/orchestrator/team.js",
+   "size": 31141,
+   "sha256": "bd90e29c961364008165df3bcc2339cf41ab60f1578fc29359b4b43a7147e732",
+   "tracked": true
+  },
+  {
+   "path": "src/providers/adapter.js",
+   "size": 15215,
+   "sha256": "ce6db49cf04e9b6bd8b49851f98d66241cd43ae7e3d67b65f3380138248ece36",
+   "tracked": true
+  },
+  {
+   "path": "src/providers/config.js",
+   "size": 4424,
+   "sha256": "874d3d784a9936bf69411e53121ee2c0b444ef78b5cb204ec3bfe0ebc3ab67fa",
+   "tracked": true
+  },
+  {
+   "path": "src/providers/deepseek-stream.js",
+   "size": 5264,
+   "sha256": "882333a3604b2548032508a08206d3890295deb2e35568464088bb75f949eaa0",
+   "tracked": true
+  },
+  {
+   "path": "src/providers/diagnostics.js",
+   "size": 826,
+   "sha256": "b4e59bf970794ee46c677521c8e425325503f8b60d2afde51ac7043e88566385",
+   "tracked": true
+  },
+  {
+   "path": "src/providers/expansion.js",
+   "size": 1218,
+   "sha256": "ac622bdad1223504ff3508a4eb3c0359f930a1bc7066b4489e1ef6bcb293932f",
+   "tracked": true
+  },
+  {
+   "path": "src/providers/registry.js",
+   "size": 299,
+   "sha256": "df1d30f85c32aa82c150369ec4f54b3c0b7eaf884e45d87ccb102cae12ef17a9",
+   "tracked": true
+  },
+  {
+   "path": "src/routes/ai.js",
+   "size": 2414,
+   "sha256": "f5a92325db9da3f8caaecaaf3f7d4ee9f896e732bb1c4d1d1442c944be4ff0ab",
+   "tracked": true
+  },
+  {
+   "path": "src/routes/api.js",
+   "size": 406,
+   "sha256": "7589402dae2ed202989c26a7f44a610959cf688bbd1b392ee5cb5eed293f4786",
+   "tracked": true
+  },
+  {
+   "path": "src/routes/console.js",
+   "size": 21722,
+   "sha256": "b508a7be5a2a6b22868f8044bc945e6122655caf29fc79806c1319c2c293b4cc",
+   "tracked": true
+  },
+  {
+   "path": "src/routes/team.js",
+   "size": 1239,
+   "sha256": "28da302341afa06022d8f1153200e45e281b88038ce7a7222a5f14f3eb003e9e",
+   "tracked": true
+  },
+  {
+   "path": "src/server.js",
+   "size": 1272,
+   "sha256": "895bad5e81e4872fc730474dd63a8c878b2126ed637d37b97cb4057b09636e66",
+   "tracked": true
+  },
+  {
+   "path": "src/services/artifact-summaries.js",
+   "size": 1817,
+   "sha256": "6fb3f53e4afeeaf5ba9c123c03864d99add8d4dba2664afab1dba99be55d93be",
+   "tracked": true
+  },
+  {
+   "path": "src/services/big-three.js",
+   "size": 14027,
+   "sha256": "251c7a68af0404bb618d7e775d851a834b873ce8d1bad0a89c66ce4a0c4afa44",
+   "tracked": true
+  },
+  {
+   "path": "src/services/build-info.js",
+   "size": 915,
+   "sha256": "4cacee2f6c89d5bea0fc2fc9de322b6703a003858a4092506518a89d13c8dd1b",
+   "tracked": false
+  },
+  {
+   "path": "src/services/capability-review.js",
+   "size": 1923,
+   "sha256": "1e084e9fc5561b94253a2de9d2c62f8ae0a9700e439df6f2595f6e74341b9b9b",
+   "tracked": true
+  },
+  {
+   "path": "src/services/checkpoints.js",
+   "size": 4346,
+   "sha256": "3437115dce4e525288032d7cde0e27b1a1ad593a12d00b53c2581b84e5499f44",
+   "tracked": true
+  },
+  {
+   "path": "src/services/class-handoff-demo.js",
+   "size": 8164,
+   "sha256": "502e59299acd0ac04fad744af3646cbabd9244f8852a4595a4e72def091cfb4f",
+   "tracked": true
+  },
+  {
+   "path": "src/services/cli-hello.js",
+   "size": 6625,
+   "sha256": "75a8f037daf353afba13b7c4a43b58c8b2c2a91d0089e07d8ce15cd7259515d5",
+   "tracked": true
+  },
+  {
+   "path": "src/services/codex-profiles.js",
+   "size": 1843,
+   "sha256": "9c46b2105af135733ea4df760be1c7cfdaa723eb6e83a4ebb5b392498ecf58e6",
+   "tracked": true
+  },
+  {
+   "path": "src/services/continuation-plan.js",
+   "size": 2468,
+   "sha256": "eb8c818a14528afd0dd947d511f3fb2eaf2b131e68ad345b3a96ba3636a78b4b",
+   "tracked": true
+  },
+  {
+   "path": "src/services/deepseek-connection.js",
+   "size": 1287,
+   "sha256": "57ff8233ac4a7683113b4eed1b8f4c984a3010a97d1d8e381a43da0d5cce6fdf",
+   "tracked": true
+  },
+  {
+   "path": "src/services/deepseek.js",
+   "size": 15107,
+   "sha256": "e51eb054390fb3b113ac93a69bcf27d25308d9a1968034af0c16457b7cabb1a5",
+   "tracked": true
+  },
+  {
+   "path": "src/services/demo-approval.js",
+   "size": 5690,
+   "sha256": "4383765f5b8a062f34675ce73c00582cf1ef80c8a4b5a4fcad9e2bd30d0ff389",
+   "tracked": true
+  },
+  {
+   "path": "src/services/demo-builder-grant.js",
+   "size": 9555,
+   "sha256": "310f97b887bed40bd10f7b5b46f570b2cf803046b927368d8c662a5f934fad63",
+   "tracked": true
+  },
+  {
+   "path": "src/services/demo-cli-transport.js",
+   "size": 12102,
+   "sha256": "1a8b45d614c2c1143cff2bbd016451f68ec370640a1ede92e3b84c0eba4f4f39",
+   "tracked": true
+  },
+  {
+   "path": "src/services/demo-isolation.js",
+   "size": 7133,
+   "sha256": "66410835c60a83dd9242f9fc28fbb758754828f9734532dab46c92b457b7d162",
+   "tracked": true
+  },
+  {
+   "path": "src/services/demo-review-import.js",
+   "size": 7676,
+   "sha256": "f15e66ab5ae7d65899c99b2335ebe60e1e5926594d66acafeae63225bdb3482a",
+   "tracked": true
+  },
+  {
+   "path": "src/services/demo-spec.js",
+   "size": 5987,
+   "sha256": "b5de208e87b8925186d3c716b64cda3c49991f567b29ed653b34b77c8bb45394",
+   "tracked": true
+  },
+  {
+   "path": "src/services/demo-workers.js",
+   "size": 17234,
+   "sha256": "da511cad58908c691c4b64c24e3c59a16e6e8aaa7d02573253eb63c513169db1",
+   "tracked": true
+  },
+  {
+   "path": "src/services/diagnostic-lifecycle.js",
+   "size": 4808,
+   "sha256": "7beae554cf768fe216b42b9f0d3d08ccf2c2ddda9cfe372383ff2954fed6152c",
+   "tracked": true
+  },
+  {
+   "path": "src/services/diagnostic-process-stop.cs",
+   "size": 1640,
+   "sha256": "d7d43e154a20685e963af3421d2667f909100ff6a30c58c902ffb62f8c9b87f2",
+   "tracked": true
+  },
+  {
+   "path": "src/services/diagnostic-process-stop.js",
+   "size": 1995,
+   "sha256": "931eb89d3b21010a3cad4681c4f404e4fa3e2a2fc9df5755210925f7e2047419",
+   "tracked": true
+  },
+  {
+   "path": "src/services/draft-validation.js",
+   "size": 2632,
+   "sha256": "14eb51d6f9c30c05ea2f37c0dbc7fb3e149e51c84eda78f1067ebd62afebb359",
+   "tracked": true
+  },
+  {
+   "path": "src/services/evaluation-grant.js",
+   "size": 1996,
+   "sha256": "80063fd5c58d20cc57f159408e9102194c2d7487cb1a95f54c1d8f3e041481ab",
+   "tracked": true
+  },
+  {
+   "path": "src/services/expansion-policy.js",
+   "size": 6043,
+   "sha256": "308605bac69651a5d7ba87ee6a6c5b348e9480907bc0df7066db1cb0381541a8",
+   "tracked": true
+  },
+  {
+   "path": "src/services/expansion-verification.js",
+   "size": 1973,
+   "sha256": "a15e4a285897abd0513999a6e6df9922caf413916f14482fe2b8f21f1f6613d6",
+   "tracked": true
+  },
+  {
+   "path": "src/services/github-handoff.js",
+   "size": 3387,
+   "sha256": "c5cbe2d6b53c2d83136cdd628bb90cef2ae321526d316eb049d10d487141bee9",
+   "tracked": true
+  },
+  {
+   "path": "src/services/hub-connections.js",
+   "size": 3796,
+   "sha256": "4c67f004c1cbac18dc04480e336d2ff58d46c14fb217b82cf82f1b57ca33b0f6",
+   "tracked": true
+  },
+  {
+   "path": "src/services/learning.js",
+   "size": 4919,
+   "sha256": "30a98a1fb80f2830f64b80e766785fc9f1fe2ba5f508d5f595a34a848c0ae8f6",
+   "tracked": true
+  },
+  {
+   "path": "src/services/managed-workspace-root.js",
+   "size": 8853,
+   "sha256": "74466616383aed07b09c699813ddd248eb1707c8fdb6f6524cd8043e9fea7983",
+   "tracked": true
+  },
+  {
+   "path": "src/services/media-vision.js",
+   "size": 6370,
+   "sha256": "5f4ffb38c4f1c90f9f127631ad10249ebcddddceaecfd81e3dff1f9a0f4b979b",
+   "tracked": true
+  },
+  {
+   "path": "src/services/messenger-loop.js",
+   "size": 13389,
+   "sha256": "7599e846f4eb1ab4a201ceda4012fb713e67947d22670ab4c0d0d44ec5249c19",
+   "tracked": true
+  },
+  {
+   "path": "src/services/model-health.js",
+   "size": 7711,
+   "sha256": "6367253fb53f7901d34eaf80356293af217008d2763b68cf147c8ed2bbc36129",
+   "tracked": true
+  },
+  {
+   "path": "src/services/native-diagnostics.js",
+   "size": 6819,
+   "sha256": "ce1777946f8e5e36d240a8dd23e806db1ac53e0dc6051c68f0bb979f69703c28",
+   "tracked": true
+  },
+  {
+   "path": "src/services/native-process-observer.js",
+   "size": 3409,
+   "sha256": "e6f8bf1678b7ba70175621b9b9058724e7c3f4ef2188c4c0b5d9fc42f920c56e",
+   "tracked": true
+  },
+  {
+   "path": "src/services/native-workspace.js",
+   "size": 6010,
+   "sha256": "4edc401402aacfa1584da473f33935aa4ff1d3dcf0a21ed81a3997dff2ca6c9b",
+   "tracked": true
+  },
+  {
+   "path": "src/services/nemotron-worker.js",
+   "size": 11155,
+   "sha256": "a1ec11fe4962ea0947a117d3c29721e8026da970f93303de7776042e45f87dd1",
+   "tracked": true
+  },
+  {
+   "path": "src/services/paid-hello.js",
+   "size": 10096,
+   "sha256": "3925f265350f21678b33c89169bffaafcd534ccf5aa26d66e63ea2da5a680bbd",
+   "tracked": true
+  },
+  {
+   "path": "src/services/project-connections.js",
+   "size": 16625,
+   "sha256": "97f1ebacd399f018b2df6563d2d807ff7c2aeeea4eb7f8ce2b788f0fd43af20b",
+   "tracked": true
+  },
+  {
+   "path": "src/services/project-files.js",
+   "size": 6162,
+   "sha256": "7afc8f78bde3b81845a76b1fee24f6269ef35e4d7e3679addd00dc3a291ff6f3",
+   "tracked": true
+  },
+  {
+   "path": "src/services/project-git.js",
+   "size": 5432,
+   "sha256": "acfc6ea13b0817a61f2cbf93f18ca6122aa3e300fc000a6d69ef6d53d2cf6eff",
+   "tracked": true
+  },
+  {
+   "path": "src/services/project-studio.js",
+   "size": 78115,
+   "sha256": "9a871b3a579005a5ec4ec06f4507e0fcef3c741992a3d3e3de8d34a434c0d3af",
+   "tracked": true
+  },
+  {
+   "path": "src/services/projects.js",
+   "size": 2454,
+   "sha256": "78a93890e76987f4dbae81cf816b4b45ef7e97f4c56869525da68f2fab81c72f",
+   "tracked": true
+  },
+  {
+   "path": "src/services/prompt-history.js",
+   "size": 9491,
+   "sha256": "ec2af278ede831b828df4e09f317afa95c29d4d9bdd49536ca1101a1d1bbce97",
+   "tracked": true
+  },
+  {
+   "path": "src/services/provider-health.js",
+   "size": 983,
+   "sha256": "afe8801a3eb6b557339a7dc7420a3d43e854c5036dd7144c6746d8fbb30f9086",
+   "tracked": true
+  },
+  {
+   "path": "src/services/provider-verification.js",
+   "size": 1162,
+   "sha256": "fac51a2b8abcc4d8dce543037abcc1a2e63ce760b15239c19da8abef8da39017",
+   "tracked": true
+  },
+  {
+   "path": "src/services/report-cleaning.js",
+   "size": 2437,
+   "sha256": "11b9b57340633397aecb2e5c8818cc0aa28d9453b962acf01f913dec8c907eac",
+   "tracked": true
+  },
+  {
+   "path": "src/services/reviews.js",
+   "size": 2536,
+   "sha256": "abd72e6c93da10c94b291b9e4ead25a28507d6919e5590c1ba5a2d9ec8262334",
+   "tracked": true
+  },
+  {
+   "path": "src/services/runtime-lease.js",
+   "size": 829,
+   "sha256": "e63fb932233963e311f063855922da64e8518d542a87c6edfcdf51cf96530b28",
+   "tracked": true
+  },
+  {
+   "path": "src/services/scoped-paid-review.js",
+   "size": 15597,
+   "sha256": "62e02fc4253b213ec03bf8eb410d9c514321b7bcc0f30962cba72dc84b292275",
+   "tracked": true
+  },
+  {
+   "path": "src/services/senior-review.js",
+   "size": 6701,
+   "sha256": "782436bc57db3ca029afe4c083c15981059e5205cbd8f8f2e914c41d6dca58af",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-conversations.js",
+   "size": 10709,
+   "sha256": "47b52e830f4b06e5f97a29454a97590d6caa126a4488b97388bfaf6112c04c87",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-delivery.js",
+   "size": 1028,
+   "sha256": "c7c64ed7c13734c95ab05c12506f4ad06165f5d23563deb46cfc70879694f389",
+   "tracked": false
+  },
+  {
+   "path": "src/services/studio-executions.js",
+   "size": 8178,
+   "sha256": "5cee36415639cd901df238549883675c662dbb4757dd1b4060495dc4e82b6ec5",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-failover.js",
+   "size": 16410,
+   "sha256": "9d816890070b57fa2ae5b0cfbb4a069714d59dd1c221c0b4b00c8606794ce4be",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-failure-evidence.js",
+   "size": 2329,
+   "sha256": "8603e68f31aaf1dbe249f518be289da4d572d1f7a703422d7c03d7a7bcf3074d",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-handoffs.js",
+   "size": 10405,
+   "sha256": "1f4239164dcf61313142a7511936933dd1cfd8e17b5102966507e728acf07c9a",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-independence.js",
+   "size": 4278,
+   "sha256": "582ce5f4d22ddce41b014b0a42476275272ca1f067e194d79bbc86bdbb96e6fd",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-live.js",
+   "size": 3574,
+   "sha256": "036af386ebdbdd70ef2d9faa268141738e2226e0637268125cfcc4178b734646",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-media.js",
+   "size": 11477,
+   "sha256": "e01711def035e8370be6d7bf6d42cfcc01adee30a97ce108907f434b028b8322",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-methods.js",
+   "size": 8632,
+   "sha256": "f48bebde82861c56deb8c33677baf5606c98df2531a5766536259a55acd738f7",
+   "tracked": false
+  },
+  {
+   "path": "src/services/studio-npm-runner.js",
+   "size": 6710,
+   "sha256": "00d69d95b1ef47e0ca7adfa5888c6dc470d29959025f74d9f14431b703331f48",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-plan.js",
+   "size": 2357,
+   "sha256": "77ce93278bf75217d8ebf57b5a05ec9e261ffd3231033b625a6f3aaac55a0d97",
+   "tracked": false
+  },
+  {
+   "path": "src/services/studio-privacy.js",
+   "size": 2696,
+   "sha256": "1fc247ff99886ad1a65a46b369dc68a7489078ccb737cfa47db1bceb515f8ab1",
+   "tracked": false
+  },
+  {
+   "path": "src/services/studio-profile-failover.js",
+   "size": 222,
+   "sha256": "0a99a8606b4707855ea3c816eea26a47f960368042e3d83e3843ac2dd93275f3",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-project-context.js",
+   "size": 5711,
+   "sha256": "b362f9cd4af1856d3acef12f418ab72604bd7de1f935f0020007d7256d053339",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-recovery.js",
+   "size": 11396,
+   "sha256": "6b41392725d6fa68eeb055578ecbb68401e0db454226a732a3206bf22c23ebc0",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-repair-council.js",
+   "size": 17715,
+   "sha256": "74dd336e718dea2ad553aa87dc8fbfa2e926ee234c23b6560389c7882b65387d",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-roles.js",
+   "size": 5412,
+   "sha256": "0da8b3db6e6009c854a76deac5bd7d3c908ec165c899df60454d358875ef60a6",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-run-scope.js",
+   "size": 20847,
+   "sha256": "2dc0cf4af517c8e7c2293b6709819ec5e65cdddb89b2ae3a7531999a5ef2b1c9",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-test-plan.js",
+   "size": 4150,
+   "sha256": "b72692c25374c15373f2468d051c380fd09e3da189f60389c91d1855a07c9f6f",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-tools.js",
+   "size": 3517,
+   "sha256": "756d80df21ab3e0bdcf109f2b2bf47d0cb9c5cc9032b5cfa1858d3442eaf9be6",
+   "tracked": false
+  },
+  {
+   "path": "src/services/studio-usage.js",
+   "size": 3938,
+   "sha256": "c442fc741c4d84d35c275eb24906183f794e747ed06c3b41963fdaa4d7359b6b",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-verification.js",
+   "size": 4618,
+   "sha256": "bc0a13837406d31995f3f9ba0942212d5d7387ac014d7e7f1c7091e52bbe9e42",
+   "tracked": false
+  },
+  {
+   "path": "src/services/studio-worker.schema.json",
+   "size": 5090,
+   "sha256": "e58a6ebf33ec8614863f5cfa78758eca9eb27733af65cc8932dec9b5c9bc7e82",
+   "tracked": true
+  },
+  {
+   "path": "src/services/studio-workers.js",
+   "size": 28168,
+   "sha256": "b74854666ecdcf56c4024bb30b9d4ed53ea31f71a07c4912ac8a3f69327e8f2b",
+   "tracked": true
+  },
+  {
+   "path": "src/services/task-evaluation-grant.js",
+   "size": 5501,
+   "sha256": "3cd883e32cfd7514c33624b64240235a3ced10d07f2d853e38447af86dfd26f2",
+   "tracked": true
+  },
+  {
+   "path": "src/services/team-status.js",
+   "size": 5226,
+   "sha256": "1442e84dd7e7a9a312def9b2bbf414e036686165296b9548078cad587e2aa893",
+   "tracked": true
+  },
+  {
+   "path": "src/services/usage.js",
+   "size": 1837,
+   "sha256": "57481d6852077ad7da78b2fc7c9113e7991c6cbc31e0d1f5c12e66963f9c13cc",
+   "tracked": true
+  },
+  {
+   "path": "src/services/webhook-out.js",
+   "size": 5481,
+   "sha256": "29db7163a84a99a558dc80904fb5d2815f48e32b28c373c73361165798e67d11",
+   "tracked": true
+  },
+  {
+   "path": "src/services/windows-process-observer.cs",
+   "size": 3574,
+   "sha256": "2ec06e27c1d33a4acd009e7cb7dd3775af7df8e4b1e27a12a0314ca47d589e20",
+   "tracked": true
+  },
+  {
+   "path": "src/services/windows-workspace-helper.cs",
+   "size": 11878,
+   "sha256": "eb7eb217c9be11ebf92b27f4a3dddc55ec2fe7bb3fe4608e6c284361d602a66b",
+   "tracked": true
+  },
+  {
+   "path": "src/services/worker-idle.js",
+   "size": 376,
+   "sha256": "8832c66b981409ab3d7974c50d050964c8ff8897faec6734f714c4cd36421474",
+   "tracked": true
+  },
+  {
+   "path": "src/services/workspace-file-actions.js",
+   "size": 11947,
+   "sha256": "c2d7dc02e1ba1aaf607f989961caec1ac5fbdeb79226702d1b8fc08705f6b01f",
+   "tracked": true
+  },
+  {
+   "path": "src/services/workspace-inspection.js",
+   "size": 12783,
+   "sha256": "c6c967454e16d38adef4766f9980c26d16921beb9a8426ec46de97781305c457",
+   "tracked": true
+  },
+  {
+   "path": "src/services/workspace-output.js",
+   "size": 1176,
+   "sha256": "9e2f6f3beb25c7843f45511cc8cf33e62196c4a09144a306c4cc5130ce7965fb",
+   "tracked": true
+  },
+  {
+   "path": "src/services/workspace-preview.js",
+   "size": 18085,
+   "sha256": "db8222a18ecbdef80fb379201a4fc8b5d0f7628d7551ec056ae58c1bcf303032",
+   "tracked": true
+  },
+  {
+   "path": "src/workspace/index.js",
+   "size": 4228,
+   "sha256": "e2d9c70977b84ba6f5e29bab30810f763a2b302e51b561f84a342b2c30569c75",
+   "tracked": true
+  },
+  {
+   "path": "tests/ai.test.js",
+   "size": 20895,
+   "sha256": "6b34bafcfa595a917efcdc5cf88199997b1188ecd7012c0b72b84eeaf11b10e5",
+   "tracked": true
+  },
+  {
+   "path": "tests/artifact-revision.test.js",
+   "size": 4874,
+   "sha256": "c0b1c4a3cafcc66effaf1c5c30d9c8eb7e7f9de07d90810ab915febd32aad4e7",
+   "tracked": true
+  },
+  {
+   "path": "tests/artifact-summaries.test.js",
+   "size": 2992,
+   "sha256": "c93c61fb9b6eceb15d4562cb469243f2a91f762341168c1c784f388b21c3a45c",
+   "tracked": true
+  },
+  {
+   "path": "tests/attachments.test.js",
+   "size": 4642,
+   "sha256": "9af688fd696c9f21815cf3f090040cbc36587d965ac04dd53f59715064d2c299",
+   "tracked": true
+  },
+  {
+   "path": "tests/big-three-ui.test.js",
+   "size": 4183,
+   "sha256": "1bb81ea7bd00e01cd87064a3e13d8f46f352489b23f211cf5ccec02d18133b11",
+   "tracked": true
+  },
+  {
+   "path": "tests/big-three.test.js",
+   "size": 10149,
+   "sha256": "001eb5257b035c19b72b94642e20afdf88f4071a8b45b61dff10af1bf0863f2b",
+   "tracked": true
+  },
+  {
+   "path": "tests/build-info-health.test.js",
+   "size": 1254,
+   "sha256": "ae9ef2540d15b7c10f7fda77a822c04f8f58a53be74e1115471d2fcb7e1b27d5",
+   "tracked": false
+  },
+  {
+   "path": "tests/build-info.test.js",
+   "size": 553,
+   "sha256": "bf2556b996600ede87f4d5f23c478cc1cbd3a490824802936b7a795cf7b836da",
+   "tracked": false
+  },
+  {
+   "path": "tests/capability-review.test.js",
+   "size": 4749,
+   "sha256": "dc63eee29640c2381066e964d966168209275962155df7634d3bbd6a8148e6a9",
+   "tracked": true
+  },
+  {
+   "path": "tests/class-handoff-demo.test.js",
+   "size": 4573,
+   "sha256": "9c1b66c8fe276c3d5feec973d2dd7d0f960a8351bbdf12ed7e66571e0b213554",
+   "tracked": true
+  },
+  {
+   "path": "tests/code-view.test.js",
+   "size": 1954,
+   "sha256": "dfc4e0750e5ae6418ab37e0835e436e413915183f5b632c329572f2cd2fdc524",
+   "tracked": true
+  },
+  {
+   "path": "tests/codex-hunt-credit-limit.test.js",
+   "size": 5064,
+   "sha256": "eece4249d7deddb73f4a20e05ef4fe9127aa3a50f2b9559a342dcfb38a14037b",
+   "tracked": true
+  },
+  {
+   "path": "tests/codex-hunt-followup.test.js",
+   "size": 3190,
+   "sha256": "96099de4acf0fe39d3fbe789d77bd80b2a747884b7bb56f1027d69a596fa17e3",
+   "tracked": true
+  },
+  {
+   "path": "tests/codex-hunt-native-limits.test.js",
+   "size": 2060,
+   "sha256": "3fc318721b7de06f44a1d7a06ecd9277552e75c02e80ccc0050840fa2dec95ca",
+   "tracked": true
+  },
+  {
+   "path": "tests/codex-hunt-streams.test.js",
+   "size": 6745,
+   "sha256": "e44ece1ea24db1cc4ca12e4b2a96f8515476280cd8e5d38bb1ee30ffe0616c41",
+   "tracked": true
+  },
+  {
+   "path": "tests/codex-profiles.test.js",
+   "size": 3047,
+   "sha256": "cc49282a46adae1ebfaba427389fdc3f34aafed319a9f702bd17591284ac4fce",
+   "tracked": true
+  },
+  {
+   "path": "tests/console.test.js",
+   "size": 12946,
+   "sha256": "4165c1b8ba5978f025224e11ff63b0da6f2014847cae03ab7395869288f9d9ec",
+   "tracked": true
+  },
+  {
+   "path": "tests/continuation-plan.test.js",
+   "size": 3319,
+   "sha256": "eb9d03ba7d4a4db262bd7afdd5f00649a5b10e7f6150b174c5293f7d43deab19",
+   "tracked": true
+  },
+  {
+   "path": "tests/conversation-ui.test.js",
+   "size": 35155,
+   "sha256": "4aea21d4f95b97421dd962a3af47354082554f8a9d9688fad74f33a6b4aeb505",
+   "tracked": true
+  },
+  {
+   "path": "tests/deepseek-adaptive-stream.test.js",
+   "size": 3593,
+   "sha256": "63e09941249985e08a818b6539f5a6faeaa61bcff6e08fde20e4345fc85f7240",
+   "tracked": false
+  },
+  {
+   "path": "tests/deepseek-body-limit.test.js",
+   "size": 5917,
+   "sha256": "0a9e913c41bb5157108ee561ff0ac3a0f1186ca4238cab9a5826ddf0c9cc7659",
+   "tracked": true
+  },
+  {
+   "path": "tests/demo-navigation-ui.test.js",
+   "size": 2073,
+   "sha256": "f1a3ff049c62f2593ee282feaeee550cf2d85b3493e04047671eb8d36d226933",
+   "tracked": true
+  },
+  {
+   "path": "tests/demo-workers.test.js",
+   "size": 29689,
+   "sha256": "9e63a0bf5090698e90754f422da58fa28854b07d46414fbf632e2be0866ad40d",
+   "tracked": true
+  },
+  {
+   "path": "tests/development-ui.test.js",
+   "size": 6393,
+   "sha256": "9a0a2c5106cdfa292fda6d24a4f700f1f43b17d5b55d075089d2fbd726f1c4a7",
+   "tracked": true
+  },
+  {
+   "path": "tests/diagnostic-lifecycle.test.js",
+   "size": 3900,
+   "sha256": "1e0744884a49fe7c0fa10601c328cb8476fd517848db6d6eb1386f7a24e1d505",
+   "tracked": true
+  },
+  {
+   "path": "tests/expansion.test.js",
+   "size": 13551,
+   "sha256": "e679a34d93ed24725706def94d57d315ef97e53bbab4e00424eec9616b9a7c96",
+   "tracked": true
+  },
+  {
+   "path": "tests/explorer-ui.test.js",
+   "size": 10404,
+   "sha256": "bbc2e8cb9a01b6f2f1b74c1fa8bc950701a2d1e3de79d9f93b02c2a587a12238",
+   "tracked": true
+  },
+  {
+   "path": "tests/file-open-ui.test.js",
+   "size": 1232,
+   "sha256": "349f5d6a5efa4bce0cabe7398be36a4d81083cde96ba045b039b73e857a27267",
+   "tracked": true
+  },
+  {
+   "path": "tests/fixtures/output-dashboard.mjs",
+   "size": 2349,
+   "sha256": "e411eb3efb39ac7315687cc1c768ab38a21fb4a823d830667d9dbf7b422eff10",
+   "tracked": true
+  },
+  {
+   "path": "tests/fixtures/preview-application.mjs",
+   "size": 2567,
+   "sha256": "22cfec3db04503e7c3df90c55a0127a6659348fb23fa728181d69c4c1f0cbff1",
+   "tracked": true
+  },
+  {
+   "path": "tests/fixtures/stage5-note.txt",
+   "size": 142,
+   "sha256": "730f24e21f605d0d0e3b8148906e91a0d8006e7bdcbdb7dd034dc72cd9fc9927",
+   "tracked": true
+  },
+  {
+   "path": "tests/fixtures/studio-local-worker.mjs",
+   "size": 1500,
+   "sha256": "06e614224bde86a9460b34d7ef8d30756e851366ed6e962ef8626a8798c501b2",
+   "tracked": true
+  },
+  {
+   "path": "tests/fixtures/workspace-final.mjs",
+   "size": 3188,
+   "sha256": "e80f06d11df8ceb8f7e504861d71ef32726d30919c18b87d64dd5f0cf3a12a3c",
+   "tracked": true
+  },
+  {
+   "path": "tests/foundation.test.js",
+   "size": 14171,
+   "sha256": "c73937280080a92dc09acc40dfc2f81c11e51c27beffd8f9e780b6ea7af7689a",
+   "tracked": true
+  },
+  {
+   "path": "tests/gemini-output.test.js",
+   "size": 4358,
+   "sha256": "aa059262f1fabedbf90ee51504ea67c1245d0add60ffffa5ae0f790163ba4599",
+   "tracked": true
+  },
+  {
+   "path": "tests/handoffs.test.js",
+   "size": 22231,
+   "sha256": "7aea0d6e19e5d1d3703e3e2a6fecde73faec44b4d22c00ffe0479dcfbf1cc1b8",
+   "tracked": true
+  },
+  {
+   "path": "tests/helpers/workflow-debug-fixture.js",
+   "size": 9847,
+   "sha256": "28ba6b40f3b4e525bf300621269f5e0f09141d2ca589fd2d55b8dbf605358c93",
+   "tracked": true
+  },
+  {
+   "path": "tests/history-ui.test.js",
+   "size": 4391,
+   "sha256": "720a393fe4eca60ab9c4f5e7dd1e50a401ddccdedb59025b94195aadb873f66e",
+   "tracked": true
+  },
+  {
+   "path": "tests/hub-connections.test.js",
+   "size": 7721,
+   "sha256": "1547c76af82519708cea9d424ebec8f51a49bb76104ac4fd5947ec3c37cd3834",
+   "tracked": true
+  },
+  {
+   "path": "tests/live-workspace-ui.test.js",
+   "size": 5884,
+   "sha256": "6fc7a3fd16c42f2d4611beee0353517666d8de71a3993f5b00326074011157f1",
+   "tracked": true
+  },
+  {
+   "path": "tests/managed-workspace-production.test.js",
+   "size": 9309,
+   "sha256": "3cb88bd4820e9112d90c84fc738ec7f8a7eea574f1ce354e88eb88ef7fdc35bf",
+   "tracked": true
+  },
+  {
+   "path": "tests/managed-workspace-root.test.js",
+   "size": 2908,
+   "sha256": "2298924341d5cdfaa3c482b613cb50da4ece5b12d97baa1f05d23714ef7a1122",
+   "tracked": true
+  },
+  {
+   "path": "tests/messenger.test.js",
+   "size": 16193,
+   "sha256": "be154fc5277d0f1f779868ad90b25aaaca8d3e46326eeb3215eb33e140cea0e4",
+   "tracked": true
+  },
+  {
+   "path": "tests/model-health.test.js",
+   "size": 5582,
+   "sha256": "1a931a08bc81b28ddc72248b5b3dd64afea11bcc29440c0bdf0ec751e365cefe",
+   "tracked": true
+  },
+  {
+   "path": "tests/native-diagnostics.test.js",
+   "size": 5717,
+   "sha256": "0f08a6f6ef06d1218d37ae7e21f6168a6d9a1ac8f91d562127e7cb021dada7e8",
+   "tracked": true
+  },
+  {
+   "path": "tests/native-process-observer.test.js",
+   "size": 2971,
+   "sha256": "f90496d88e45e6e0089265e1e0271825d7b374a0f8c4446c4c2212a893f49592",
+   "tracked": true
+  },
+  {
+   "path": "tests/nemotron-worker.test.js",
+   "size": 12691,
+   "sha256": "02f4a05cb59b0b82083f4eba8954fdab9ffe8b27f8b6d8c86701864a95ed85e0",
+   "tracked": true
+  },
+  {
+   "path": "tests/owner-acceptance-ui.test.js",
+   "size": 6882,
+   "sha256": "f456d6217c75b9664621239b6b6bc13e84c9c0a823bb4b1218b7fdb7727194a6",
+   "tracked": true
+  },
+  {
+   "path": "tests/paid-hello.test.js",
+   "size": 7323,
+   "sha256": "69a9ed66edf4d52e50965f94afd54a6c077aba466e325a0cb179a43ea4e75077",
+   "tracked": true
+  },
+  {
+   "path": "tests/pipeline-discipline.test.js",
+   "size": 4275,
+   "sha256": "616d927de2beace8b82caa080523170aac67ff4c382a10198e961d06f97b7037",
+   "tracked": true
+  },
+  {
+   "path": "tests/preview-race.test.js",
+   "size": 2744,
+   "sha256": "fc63cc99aa343c1094ee92f8a2bc36cd1f8ab8083c554e0c80a2516e8b045f5a",
+   "tracked": true
+  },
+  {
+   "path": "tests/preview-static.test.js",
+   "size": 6563,
+   "sha256": "24940067370629c463ef7bc42156d338a1188c232527830da8bdf45d428e3cf2",
+   "tracked": true
+  },
+  {
+   "path": "tests/project-connections.test.js",
+   "size": 15347,
+   "sha256": "4a7311dd2aa90e4afd9390bc6827882928790c15dce769031ca031714433b290",
+   "tracked": true
+  },
+  {
+   "path": "tests/project-studio.test.js",
+   "size": 18595,
+   "sha256": "ddfdb0331cc29cddc5cf3b0ce3ca081a6e5596068f0c46f6123449891c4d4bc6",
+   "tracked": true
+  },
+  {
+   "path": "tests/projects-ui.test.js",
+   "size": 6039,
+   "sha256": "5ee259fad9a828817f3211411b682ac5ba24423636ab42aaea76983fc51bcdef",
+   "tracked": true
+  },
+  {
+   "path": "tests/prompt-history.test.js",
+   "size": 7891,
+   "sha256": "1375395212ccb0a76b2cfb25b07cf35392e7a8ba0fe26d40984a423dce840d5f",
+   "tracked": true
+  },
+  {
+   "path": "tests/prompt-limits.test.js",
+   "size": 1815,
+   "sha256": "a0b699ec5f68d833170ec1fb08194389fcda7acd2f72fd6bed1c34c487871c81",
+   "tracked": false
+  },
+  {
+   "path": "tests/provider-diagnosis.test.js",
+   "size": 6994,
+   "sha256": "64bba47d2ff9e86bd729b47a918928fe3f2996fb60bca5336ba6ce133dea44f9",
+   "tracked": true
+  },
+  {
+   "path": "tests/provider-repair.test.js",
+   "size": 7698,
+   "sha256": "8a34e259aa656870226eb8b40cd6b9428959900b7f0a42628f1d64bf2fcd4369",
+   "tracked": true
+  },
+  {
+   "path": "tests/review-fixture.js",
+   "size": 1499,
+   "sha256": "f39b313accf81fd29ed2239b6d7a89301473c5cef1336de45184e668fa2b3462",
+   "tracked": true
+  },
+  {
+   "path": "tests/reviewer-capture.test.js",
+   "size": 8785,
+   "sha256": "2212113db67bd8386a885dc58561c0efe8252f7ff456245f1ae12431bf8cecf1",
+   "tracked": true
+  },
+  {
+   "path": "tests/role-change-retry.test.js",
+   "size": 4955,
+   "sha256": "36f7207d0d1940fe33cf09586e9d126a0c942727915d776edcf3eb4e14fd97dd",
+   "tracked": true
+  },
+  {
+   "path": "tests/roles-ui.test.js",
+   "size": 3321,
+   "sha256": "1d7ff1630eadf00d6226dd809d1dcfa24476ad18edfa4290fab9fca04cfcb57b",
+   "tracked": true
+  },
+  {
+   "path": "tests/scoped-paid-review.test.js",
+   "size": 13670,
+   "sha256": "4376372bd69926138dbbf0a28a599ff6e2a084e2b257a3ad5458e669ceee2f60",
+   "tracked": true
+  },
+  {
+   "path": "tests/senior.test.js",
+   "size": 12581,
+   "sha256": "589d3ecc43565cc31f8d09988fdf6ebbdd1ad6969ab4f1f0de9745970a21f91c",
+   "tracked": true
+  },
+  {
+   "path": "tests/status.test.js",
+   "size": 6887,
+   "sha256": "de0e3e7bd0d961ee1ee096f16163997720924c0a4ba20917eb15957816d8f621",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-console.test.js",
+   "size": 3507,
+   "sha256": "63779b7b964e19b7888667eb59fc97116f4e81018cab3090c4d78b51fc624e4d",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-continuation.test.js",
+   "size": 5071,
+   "sha256": "1df25e72d393db5899820b75069918aa13ba017895435954d64cada159e7873c",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-conversations.test.js",
+   "size": 8130,
+   "sha256": "a047061b56702562890eeba98ba2595a70174eec0b5885bcd9a6b76a35a05e51",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-correction.test.js",
+   "size": 9527,
+   "sha256": "44e54a2c70f03969915bc64bb30c28cf48527ca3cb3c6210d52c0c1c83888fbf",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-delivery.test.js",
+   "size": 1152,
+   "sha256": "8b254868ab44483ec685eb2015f00fb70c7e5cc7154d676ebc91bf804b9de1cb",
+   "tracked": false
+  },
+  {
+   "path": "tests/studio-executions.test.js",
+   "size": 12009,
+   "sha256": "00387711587a6396f2862e28a2e85bb97aca7d371a5f2c9da79be43299051f22",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-failover.test.js",
+   "size": 19617,
+   "sha256": "6176685e2961e46d883c73debe9fcdd8bef732fcdd138c83b8930605ec33c0b8",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-handoffs.test.js",
+   "size": 17931,
+   "sha256": "6b9d35f5035fe382b1c377158e34c60a8c9150362d72cffd0074256b44c72241",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-independence.test.js",
+   "size": 6382,
+   "sha256": "0d91c223f8ca4f4f5a5af495b264de35fb17a5d51f2d8c6400a71d61e6665cc6",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-live-progress.test.js",
+   "size": 1493,
+   "sha256": "621f052ecbe92e202e75007766e96ae6da55f245c9b59a5a348e4c1b2640acfb",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-media.test.js",
+   "size": 14788,
+   "sha256": "9377bd1cee22c027668f3e7a55b7036fef97127677e0f735b648a072444995d0",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-methods.test.js",
+   "size": 32008,
+   "sha256": "54b8c6005d51c003da25e0ff7f41057d103773d1caf25d08f8990201a99aa41d",
+   "tracked": false
+  },
+  {
+   "path": "tests/studio-owner-test-command.test.js",
+   "size": 6033,
+   "sha256": "ffa9db7d69af00693f89a4523086859966b876abbc14df87bd5512ccb4ce4113",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-package-scope.test.js",
+   "size": 4564,
+   "sha256": "e0174dbf83e2ad8923f421d07ad5f70d69c6d8e44628f0d3b561be6fe417a71d",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-plan-process-restart.test.js",
+   "size": 2598,
+   "sha256": "d57d2e6b42f0c71238cbf1df73cc83baa9c73af2b7e4a9cb37c239b2f6c4eee7",
+   "tracked": false
+  },
+  {
+   "path": "tests/studio-plan.test.js",
+   "size": 1352,
+   "sha256": "85a26aac970999468cace6991eb6cc10cb3bfe3fe06a9746e31b330e35e4f0f5",
+   "tracked": false
+  },
+  {
+   "path": "tests/studio-prelaunch-recovery.test.js",
+   "size": 4434,
+   "sha256": "6f4f3de7d7a5c82921c413eb094df9b9ade95aa70d8ac9e637aaf191007d00b6",
+   "tracked": false
+  },
+  {
+   "path": "tests/studio-privacy.test.js",
+   "size": 9338,
+   "sha256": "586e8d5941ac04bfd9bca3f95d91f72a1b020b6f85e84aa116c4d6e1dc24717a",
+   "tracked": false
+  },
+  {
+   "path": "tests/studio-project-context.test.js",
+   "size": 8248,
+   "sha256": "6e808795c3c93873e06ac7b93306ef0f4fc54a76b8037d301bd5ccd30a6e08f1",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-protocol.test.js",
+   "size": 9781,
+   "sha256": "fee8d17303cabe82ea2530725e870de447421ad421fe0f1a203e52ff3ff58747",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-recovery-availability.test.js",
+   "size": 14257,
+   "sha256": "b1df66f1df2e507588e73b5db8973ae9c2f2d6c2e1bcb4012800f59c7accad3e",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-repair-council.test.js",
+   "size": 21266,
+   "sha256": "d9167e192c62544b249058e4f50db3718844ef0a347219180fd1328166943bca",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-retry-delete.test.js",
+   "size": 8394,
+   "sha256": "d87d78c4a8f1ef227f16ff8c8a1b0b914fc197ddfe6799348a4e4e0c276cb2bf",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-roles.test.js",
+   "size": 7325,
+   "sha256": "3b9103c1d1be22910981f5c08b534b8317f43bd4926ead22d34d3b5d364b73e7",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-rollback.test.js",
+   "size": 1896,
+   "sha256": "1a047ad821a6368bf923a412d27093ce749d380fd7c111e1e2ea3c7d256c246c",
+   "tracked": false
+  },
+  {
+   "path": "tests/studio-run-scope.test.js",
+   "size": 19833,
+   "sha256": "c9bbe96a557f777d1cbfbec5f7b09a40a935d3267ae57ceb2218b9cda053535a",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-team-budget.test.js",
+   "size": 13217,
+   "sha256": "c476cc9bf21989e63c579f4ee1871c0f683913ea3a92bfa5470f73f2da1e7182",
+   "tracked": true
+  },
+  {
+   "path": "tests/studio-tools.test.js",
+   "size": 2108,
+   "sha256": "88b0d65a1b452b6d3a3f89da9edc73d2ec5072868f39fc2042a6d144ac2180b2",
+   "tracked": false
+  },
+  {
+   "path": "tests/studio-verification.test.js",
+   "size": 3721,
+   "sha256": "4ec562486de633ab841b2976a593014aa3d51cbe800331c61ecedf411aad6752",
+   "tracked": false
+  },
+  {
+   "path": "tests/studio-worker-recovery.test.js",
+   "size": 12331,
+   "sha256": "acd1f4d7514b3e477dc5021470903260cc8d1ecfac705d0773cc7e65b5744810",
+   "tracked": true
+  },
+  {
+   "path": "tests/style-preview.test.js",
+   "size": 2145,
+   "sha256": "36802ad4d01489b1b2f29c7e3f8b64bc1bc31d0ff3182eef6a99dd7b8b587233",
+   "tracked": true
+  },
+  {
+   "path": "tests/syntax-startup.test.js",
+   "size": 1363,
+   "sha256": "5924637590dbc0f27c87fdad2350ca362ef80f6538afa73c7b8900c4d97f8287",
+   "tracked": true
+  },
+  {
+   "path": "tests/task-evaluation-grant.test.js",
+   "size": 10397,
+   "sha256": "8e18368b481280ec77032fdf33214c76bb263423077ad4d64c1c246a491bb224",
+   "tracked": true
+  },
+  {
+   "path": "tests/team.test.js",
+   "size": 14853,
+   "sha256": "98d67d946b74b36ae7ec8c362025b6b011f364f9fa4d6bfcbc910afc65bb8671",
+   "tracked": true
+  },
+  {
+   "path": "tests/webhook-out.test.js",
+   "size": 5196,
+   "sha256": "03bdc65bbbb830351ffb6009a68d5a9f80c3ed014bace0d390b451b9f7d579bb",
+   "tracked": true
+  },
+  {
+   "path": "tests/worker-deadline.test.js",
+   "size": 1869,
+   "sha256": "d04548f15f16afaeb5966ca547e9b21d83598afb77ccfd702a9fecb321ae9731",
+   "tracked": true
+  },
+  {
+   "path": "tests/workflow-debug-deepseek.test.js",
+   "size": 3754,
+   "sha256": "7be3029d713bcf29f39238965a80828e48c1fe773535f506a212a1e3a200a3d7",
+   "tracked": true
+  },
+  {
+   "path": "tests/workflow-debug-pipeline.test.js",
+   "size": 10344,
+   "sha256": "ec7ea91eeb9c34aac151ae097a40c54b2efab67fdc9f6f7b628c8ee713c8eb65",
+   "tracked": true
+  },
+  {
+   "path": "tests/workspace-file-actions.test.js",
+   "size": 13270,
+   "sha256": "c013613e0c398c4c6fabc27e1d6914d1c1cc425bf0d101949bd6a8539955c7bc",
+   "tracked": true
+  },
+  {
+   "path": "tests/workspace-inspection.test.js",
+   "size": 13131,
+   "sha256": "c2f0d66169e313514a9a4b6ef740ff12a42825f3e78aac7be096487627906b30",
+   "tracked": true
+  },
+  {
+   "path": "tests/workspace-output.test.js",
+   "size": 3995,
+   "sha256": "6b2b18a7c75197135d54101c1b2a2dc8c0b3a510ee20d20f3dd26402ac9a2de0",
+   "tracked": true
+  },
+  {
+   "path": "tests/workspace-preview-api.test.js",
+   "size": 2731,
+   "sha256": "515643c6bc0af881b633f2166dbf04e541099bbd5563e98ecdeb2cc9edbc229e",
+   "tracked": true
+  },
+  {
+   "path": "tests/workspace-preview.test.js",
+   "size": 5924,
+   "sha256": "9bc96d589aacaff3962c2f5010b893ac8f53525c901bec5c7557cec05b8fc949",
+   "tracked": true
+  },
+  {
+   "path": "tests/workspace-shell.test.js",
+   "size": 8511,
+   "sha256": "03b270207b44a45fb70056aeeb965b521123d2f2519cc0cbbb900096579eb58e",
+   "tracked": true
+  }
+ ]
+}

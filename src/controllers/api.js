@@ -1,9 +1,10 @@
+import {buildInfo} from '../services/build-info.js';
 import { validate } from '../middleware/validation.js';
 import { listProviders } from '../providers/registry.js';
 export function controllers(store, service, config={}) {
   const send = (res, data, status=200) => res.status(status).json({ data });
   return {
-    health: (req,res) => { store.db.prepare('SELECT 1').get(); send(res,{status:'ok'}); },
+    health: (req,res) => { store.db.prepare('SELECT 1').get(); send(res,{status:'ok',build:buildInfo()}); },
     projects: (req,res) => send(res,store.projects()),
     createProject: (req,res) => send(res,service.create(validate(req.body,['name','description'],['name'])),201),
     project: (req,res) => send(res,store.project(req.params.id)),

@@ -2,6 +2,45 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "methodEvidence": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requirements": {"type": ["array", "null"], "items": {"type": "string"}},
+            "acceptanceCriteria": {"type": ["array", "null"], "items": {"type": "string"}},
+            "steps": {"type": ["array", "null"], "items": {"type": "string"}},
+            "regressionTest": {"type": ["string", "null"]},
+            "mainCheck": {"type": ["string", "null"]},
+            "dataBoundary": {"type": ["string", "null"]},
+            "securityRelevant": {"type": ["boolean", "null"]},
+            "testPlan": {"type": ["string", "null"]},
+            "failureCheck": {"type": ["string", "null"]},
+            "securityCheck": {"type": ["string", "null"]},
+            "reproduction": {
+              "anyOf": [
+                {"type": "null"},
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {"type": "string", "enum": ["planned", "blocked"]},
+                    "attempt": {"type": "string"},
+                    "expected": {"type": "string"},
+                    "observed": {"type": "string"},
+                    "rootCause": {"type": "string"}
+                  },
+                  "required": ["status", "attempt", "expected", "observed", "rootCause"]
+                }
+              ]
+            }
+          },
+          "required": ["requirements", "acceptanceCriteria", "steps", "regressionTest", "reproduction", "mainCheck", "dataBoundary", "securityRelevant", "testPlan", "failureCheck", "securityCheck"]
+        }
+      ]
+    },
     "contextRequests": {
       "type": ["array", "null"],
       "items": {
@@ -14,6 +53,35 @@
           "offset": {"type": ["integer", "null"]}
         },
         "required": ["operation", "query", "path", "offset"]
+      }
+    },
+    "ownerQuestion": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "text": {"type": "string", "maxLength": 1200},
+            "why": {"type": "string", "maxLength": 800},
+            "type": {"enum": ["single", "multiple", "text", "confirmation", "blocker"]},
+            "recommended": {"type": "string", "maxLength": 200},
+            "choices": {"type": "array", "items": {"type": "string", "maxLength": 200}, "maxItems": 5}
+          },
+          "required": ["text", "why", "choices"]
+        }
+      ]
+    },    "toolRequests": {
+      "type": ["array", "null"],
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "command": {"type": "string", "enum": ["npm", "npx", "node", "git"]},
+          "args": {"type": "array", "items": {"type": "string"}, "maxItems": 6}
+        },
+        "required": ["command", "args"]
       }
     },
     "report": {
@@ -94,6 +162,7 @@
     }
   },
   "required": [
+    "methodEvidence",
     "contextRequests",
     "report",
     "files",

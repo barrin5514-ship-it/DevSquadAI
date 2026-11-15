@@ -5,8 +5,9 @@ import {ApiError} from '../middleware/errors.js';
 import {transaction} from '../middleware/ai-validation.js';
 import {selectedMedia} from './studio-media.js';
 import {hashText} from './project-files.js';
+import {safeWorkspaceContent} from './workspace-inspection.js';
 
-const editable=['ready','paused','stopped'];
+const editable=['ready','paused','stopped'],MAX_PROMPT=100000,MAX_GOAL=250000;
 // Text attachments are stored with their message, never written into project source.
 function attachment(studio,projectId,file){
  studio.team.fields(file,['name','content','kind','path','bytes','mime','hash'],['name']);
@@ -26,7 +27,7 @@ export function createSession(studio,projectId,body){
 }
 export function saveMessage(studio,id,body,{inTransaction=false}={}){
  studio.team.fields(body,['text','attachments','references','submissionId'],['text','submissionId']);
- if(typeof body.text!=='string'||!body.text.trim()||body.text.length>4000)throw new ApiError(400,'Write a message of at most 4,000 characters');
+ if(typeof body.text!=='string'||!body.text.trim()||body.text.length>MAX_PROMPT)throw new ApiError(400,'Write a message of at most '+MAX_PROMPT.toLocaleString()+' characters');
  if(typeof body.submissionId!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(body.submissionId))throw new ApiError(400,'Invalid message submission');
  if(!Array.isArray(body.attachments||[])||(body.attachments||[]).length>2||!Array.isArray(body.references||[])||(body.references||[]).length>3)throw new ApiError(400,'Use at most two attachments and three project references');
  const save=()=>{
@@ -40,10 +41,9 @@ export function saveMessage(studio,id,body,{inTransaction=false}={}){
   const attachments=rawAttachments.map(f=>attachment(studio,chat.project_id,f)),repo=studio.root(chat.project_id);
   const references=(body.references||[]).map(relative=>{const target=repo.resolve(relative);if(!fs.existsSync(target)||!fs.statSync(target).isFile()||fs.statSync(target).size>4096)throw new ApiError(400,'Choose an existing project text file of at most 4 KB');return {...attachment(studio,chat.project_id,{name:relative.split('/').at(-1),content:fs.readFileSync(target,'utf8')}),path:relative};});
   const text=body.text.trim(),mediaInput=selectedMedia(attachments,text),goal=!followup&&chat.state.goal?chat.state.goal+'\nOwner follow-up: '+text:text;
-  if(goal.length>16000)throw new ApiError(400,'This conversation is full. Start a new session to keep worker context bounded.');
-  const content={text,attachments,references,submissionId:body.submissionId,requestHash,...(followup?{sourceChatId:id,reviewContext:{sourceChatId:id,reviewer:original.state.roles.reviewer,goal:original.state.goal,review:original.state.review,tests:original.state.tests}}:{})};studio.team.safe(content);
-  for(const secret of studio.team.coordinator.configuredSecrets())if(secret&&JSON.stringify(content).includes(secret))throw new ApiError(400,'Credential values cannot be attached to a conversation');
-  if(active){studio.event(chat.id,'message_queued',{...content,summary:'Saved while the worker is active. This message will be added when you explicitly resume this unfinished session.'});return studio.detail(chat.id);}
+  if(goal.length>MAX_GOAL)throw new ApiError(400,'This conversation is full. Start a new session to keep worker context bounded.');
+  const content={text,attachments,references,submissionId:body.submissionId,requestHash,...(followup?{sourceChatId:id,reviewContext:{sourceChatId:id,reviewer:original.state.roles.reviewer,goal:original.state.goal,review:original.state.review,tests:original.state.tests}}:{})};safeWorkspaceContent(studio,content);
+  if(active){studio.event(chat.id,'message_queued',{...content,requestId:chat.request_id,stage:chat.state.phase,summary:'Saved for the next safe checkpoint.'});return studio.detail(chat.id);}
   if(followup){
    // Keep the conversation and its immutable review events, but start a new task attempt.
    const roles=studio.roleManager.validate(original.state.pendingRoles||original.state.roles,[]);
@@ -53,7 +53,7 @@ export function saveMessage(studio,id,body,{inTransaction=false}={}){
    studio.event(chat.id,'followup_origin',{sourceChatId:id,sourceRequestId:original.request_id,artifactHash:original.state.review.artifactHash,summary:'New Builder task in this conversation. Earlier reviews and owner decisions remain in history.'});
   }
   const explicitlyNamed=studio.db.prepare("SELECT 1 FROM studio_file_operations WHERE action='session_renamed' AND status='complete' AND json_extract(detail,'$.chatId')=? LIMIT 1").get(chat.id);
-  studio.db.prepare('UPDATE studio_chats SET title=?,state=?,version=version+1,updated_at=? WHERE id=? AND version=?').run(chat.state.goal||explicitlyNamed?chat.title:text.slice(0,100),JSON.stringify({...chat.state,goal,phase:'builder',tests:null,review:null,...(mediaInput||chat.state.mediaInput?{mediaInput}:{})}),new Date().toISOString(),chat.id,chat.version);
+  studio.db.prepare('UPDATE studio_chats SET title=?,state=?,version=version+1,updated_at=? WHERE id=? AND version=?').run(chat.state.goal||explicitlyNamed?chat.title:text.slice(0,100),JSON.stringify({...chat.state,goal,phase:'builder',tests:null,review:null,...(followup?{developmentMethod:null,developmentMethodGoal:null,methodEvidence:null,methodBaseline:null,methodRegressionName:null,builderVerification:null,verificationPlan:null}:{}),...(mediaInput||chat.state.mediaInput?{mediaInput}:{})}),new Date().toISOString(),chat.id,chat.version);
   studio.event(chat.id,'message',content);return studio.detail(chat.id);
  };
  return inTransaction?save():transaction(studio.db,save);
@@ -64,4 +64,40 @@ export function conversationContext(studio,id,maxBytes=16000){
  for(const event of all.filter(e=>e.kind!=='message_queued'||applied.has(e.id)))for(const file of [...(event.content.attachments||[]),...(event.content.references||[])]){if(typeof file.content!=='string')continue;const size=Buffer.byteLength(file.content);if(bytes+size>maxBytes){truncated=true;continue;}bytes+=size;files.push({name:file.path||file.name,content:file.content,hash:file.hash});}
  for(const event of studio.detail(id).events){const review=event.content.reviewContext;if(!review)continue;const size=Buffer.byteLength(JSON.stringify(review));if(bytes+size>maxBytes){truncated=true;reviews.push({sourceChatId:review.sourceChatId,artifactHash:review.review?.artifactHash,contextOmitted:true});continue;}bytes+=size;reviews.push(review);}
  return {files,reviews,truncated};
+}
+
+export function instructionQueue(events){
+ const queue=new Map();
+ for(const event of events){
+  const value=event.content;
+  if(event.kind==='message_queued')queue.set(event.id,{id:event.id,text:value.text,requestId:value.requestId||null,stage:value.stage||null,submittedAt:event.created_at,status:'queued',version:0});
+  const item=queue.get(value.messageId);
+  if(!item)continue;
+  if(event.kind==='instruction_edited')Object.assign(item,{text:value.text,status:'queued',reason:null,version:item.version+1});
+  if(event.kind==='instruction_cancelled')Object.assign(item,{status:'cancelled',version:item.version+1});
+  if(event.kind==='instruction_blocked')Object.assign(item,{status:'needs_clarification',reason:value.reason});
+  if(event.kind==='queued_message_applied')Object.assign(item,{status:'applied',planItemId:value.planItemId||null});
+  if(event.kind==='instruction_completed'&&item.planItemId===value.planItemId)item.status='completed';
+ }
+ const items=[...queue.values()];
+ for(const item of items){
+  const saved=item.planItemId&&events.find(event=>event.kind==='plan_item_completed'&&event.content.planItemId===item.planItemId);
+  if(saved&&item.status==='applied')item.status='in_progress';
+ }
+ return items;
+}
+export function editInstruction(studio,id,messageId,body){
+ studio.team.fields(body,['version','text','cancel'],['version']);
+ return transaction(studio.db,()=>{
+  const item=studio.detail(id).instructionQueue.find(entry=>entry.id===messageId);
+  if(!item||!['queued','needs_clarification'].includes(item.status)||item.version!==body.version)throw new ApiError(409,'This instruction is no longer pending at that version.');
+  if(body.cancel===true&&body.text===undefined)studio.event(id,'instruction_cancelled',{messageId},'owner');
+  else{
+   if(body.cancel!==undefined||typeof body.text!=='string'||!body.text.trim()||body.text.length>MAX_PROMPT)throw new ApiError(400,'Enter a valid instruction.');
+   const text=body.text.trim();
+   safeWorkspaceContent(studio,{text});
+   studio.event(id,'instruction_edited',{messageId,text},'owner');
+  }
+  return studio.detail(id);
+ });
 }

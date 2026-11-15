@@ -31,7 +31,7 @@ test('an older preview status response cannot overwrite a just-authorized static
  const context=vm.createContext({window,document,api,ResizeObserver:class{observe(){}disconnect(){}},requestAnimationFrame:fn=>fn(),setTimeout,clearTimeout});
  vm.runInContext(fs.readFileSync(new URL('../src/dashboard/preview.js',import.meta.url),'utf8'),context);
  window.workspacePreview.mount({studioProject:'p'},pane);
- const button=find(pane,n=>n.tagName==='button'&&n.text==='Authorize & open preview');assert.ok(button);
+ const button=find(pane,n=>n.tagName==='button'&&n.text==='Open in Preview');assert.ok(button);
  await button.onclick();
  resolveStatus({projectId:'p',state:'authorization_required',message:'Start your application separately, then authorize its exact local URL.'});
  await new Promise(setImmediate);

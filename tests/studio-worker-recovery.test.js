@@ -1,5 +1,5 @@
 import {failureMessage} from '../src/services/studio-recovery.js';
-import {test} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+import {test} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {EventEmitter} from 'node:events';
 import {createApp} from '../src/app.js';import {loadConfig} from '../src/config/index.js';import {StudioWorkers} from '../src/services/studio-workers.js';import {ProjectFiles} from '../src/services/project-files.js';import {testPlan} from '../src/services/studio-test-plan.js';
 import {NativeDemoBoundary} from '../src/services/demo-isolation.js';
 function fixture(t){const root=fs.mkdtempSync(path.join(os.tmpdir(),'step3-recovery-')),config=loadConfig({DATABASE_PATH:path.join(root,'db.sqlite'),WORKSPACE_DIR:path.join(root,'projects'),BACKUP_DIR:path.join(root,'backups')}),workers={async call(agent,p){return p.phase==='builder'?{report:'LOCAL FIXTURE',files:[{path:'app.mjs',content:'export const a=1;'}]}:p.phase==='tester'?{report:'LOCAL TESTER',files:[{path:'app.test.mjs',content:'// local fixture'}]}:{report:'LOCAL REVIEW',files:[],review:{...p.reviewBinding,decision:'approved',summary:'Local fixture only',findings:[]}};},async tests(){return {executed:true,passed:true,count:1,summary:'Mock runner, not actual execution'};}};const make=()=>createApp(config,{fetchImpl:async()=>{throw Error('No provider requests allowed');},studioOptions:{workers,schedule:()=>{},executionOptions:{inspect:()=>({verified:true,processes:[]})}}});let app=make();const project=app.team.studio.project({name:'LOCAL STEP 3 SIMULATION'}),job=app.team.studio.create(project.id,'No AI requests');t.after(async()=>{await app.team.studio.close();app.team.messenger.close();app.team.preview.close();app.team.fileActions.close();app.db.close();fs.rmSync(root,{recursive:true,force:true});});return {get app(){return app;},get s(){return app.team.studio;},project,job,workers,async restart(){await app.team.studio.close();app.team.messenger.close();app.team.preview.close();app.team.fileActions.close();app.db.close();app=make();}};}
@@ -28,3 +28,24 @@ test('all-skipped output is evidence of no exercised behavior, never a successfu
 test('real Windows isolated fixture timeout and owner Stop record identity and confirmed tree termination',{skip:process.platform!=='win32',timeout:45000},async t=>{const f=fixture(t),w=new StudioWorkers({config:{studioTimeouts:{tests:1200}}}),root=f.s.root(f.project.id).root,exe=new NativeDemoBoundary(f.s.team).exe;for(const mode of ['timeout','owner_stop']){const controller=new AbortController(),events=[];await assert.rejects(()=>w.command(exe,root,[process.execPath,'-e','console.log("LOCAL_NO_AI_FIXTURE");setTimeout(()=>{},8000)'],controller.signal,e=>{events.push(e);if(mode==='owner_stop'&&e.launchAcknowledged)setImmediate(()=>controller.abort());}),e=>e.code===mode&&e.stopped===true);assert.ok(events.some(e=>e.pid&&e.birth&&e.treeCaptured));assert.ok(events.some(e=>e.closeObserved&&e.terminationVerified&&e.treeKillConfirmed));assert.equal(events.filter(e=>e.status==='stopping').length,1);}});
 
 test("owner cancellation is explained separately from a failed test",()=>{assert.match(failureMessage("codex-personal","tester","owner_stop"),/stopped by the owner/);assert.ok(!failureMessage("codex-personal","tester","owner_stop").includes("the step failed"));});
+
+function isolatedCommandFixture(t,inspect){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'isolated-command-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const w=new StudioWorkers({config:{studioTimeouts:{tests:5000}}});
+ w.spawnProcess=()=>{const child=new EventEmitter();child.pid=4321;child.stdout=new EventEmitter();child.stderr=new EventEmitter();process.nextTick(()=>child.emit('spawn'));setImmediate(()=>child.emit('close',0));return child;};
+ w.inspectProcess=inspect;
+ return {w,root};
+}
+test('isolated command names the exact termination predicate when a process is still visible',async t=>{
+ const {w,root}=isolatedCommandFixture(t,()=>({verified:true,processes:[{pid:4321,parent:1,birth:'fixture-birth'}]}));
+ await assert.rejects(()=>w.command('fixture.exe',root,['node','-e','0'],new AbortController().signal),e=>e.code==='test_process_unknown'&&e.stopped===false&&e.termination?.reason==='process_tree_visible'&&e.termination.remainingProcesses===1);
+});
+test('isolated command names an inspection failure and still refuses the pass',async t=>{
+ const {w,root}=isolatedCommandFixture(t,()=>({verified:false,reason:'fixture inspector failed'}));
+ await assert.rejects(()=>w.command('fixture.exe',root,['node','-e','0'],new AbortController().signal),e=>e.code==='test_process_unknown'&&e.stopped===false&&e.termination?.reason==='inspection_failed'&&e.termination.remainingProcesses===null);
+});
+test('isolated command records a verified termination diagnostic when nothing survives',async t=>{
+ const {w,root}=isolatedCommandFixture(t,()=>({verified:true,processes:[]})),events=[];
+ const result=await w.command('fixture.exe',root,['node','-e','0'],new AbortController().signal,e=>events.push(e));
+ assert.equal(result.exit,0);assert.equal(events.at(-1).termination?.reason,'verified');assert.equal(events.at(-1).terminationVerified,true);
+});

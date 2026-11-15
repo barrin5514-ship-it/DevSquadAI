@@ -5,9 +5,9 @@ import {parseDemoCli} from '../src/services/demo-workers.js';
 import {workflowFixture} from './helpers/workflow-debug-fixture.js';
 
 const report=body=>({report:JSON.stringify(body),files:[],review:null,usage:{input_tokens:17,output_tokens:12}});
-export function simulatedCouncil({absent=null,disagreeFirst=false,implementation}={}){
+export function simulatedCouncil({absent=null,disagreeFirst=false,implementation,invalidAll=false}={}){
  return {absent,implementation,reply(agent,packet){
-  const disagree=disagreeFirst&&!packet.failure.priorDiscussion;
+  const disagree=disagreeFirst&&!packet.failure.priorDiscussion;if(invalidAll)return report({});
   if(packet.phase==='council_synthesis'){
    const selected=packet.diagnoses.filter(d=>d.causeKey==='invalid-json');
    return report({causeKey:'invalid-json',fixKey:'return-valid-json',supports:selected.map(d=>d.executionId),plan:'Return a complete JSON object with the requested file list.',why:'The selected diagnoses traced the problem to the completed reply.'});
@@ -46,7 +46,16 @@ test('council agrees on a correction, Builder implements it, and only independen
  assert.equal(j.executions.find(e=>e.id===implemented.content.executionId).status,'completed');
 });
 
-test('a council disagreement pauses with findings and no Builder rewrite',async t=>{
+test('all-invalid council responses are classified as missing quorum, not disagreement',async t=>{
+ const f=await workflowFixture(t,{mode:'builder-json-once',fallback:false,council:simulatedCouncil({invalidAll:true})});
+ const j=await f.run(),[round]=rounds(j);
+ assert.equal(j.status,'paused');
+ assert.equal(round.content.outcome,'missing_quorum');
+ assert.equal(round.content.quorum,false);
+ assert.equal(round.content.diagnoses.length,0);
+ assert.match(j.state.alert,/quorum/i);
+ assert.equal(j.revisions.length,0);
+});test('a council disagreement pauses with findings and no Builder rewrite',async t=>{
  const f=await workflowFixture(t,{mode:'builder-json-once',council:simulatedCouncil({disagreeFirst:true})});
  const j=await f.run(),[round]=rounds(j);
  assert.equal(j.status,'paused');
@@ -57,6 +66,28 @@ test('a council disagreement pauses with findings and no Builder rewrite',async 
  assert.equal(f.providerBodies.length,1);
  assert.equal(j.revisions.length,0);
  assert.match(j.state.alert,/could not agree/i);
+});
+
+test('a Tester failure plus council disagreement exposes a safe same-checkpoint Tester retry',async t=>{
+ const f=await workflowFixture(t,{mode:'tester-once',fallback:false,council:simulatedCouncil({disagreeFirst:true})});
+ const paused=await f.run();
+ assert.equal(paused.status,'paused');
+ assert.equal(paused.state.failure.phase,'tester');
+ assert.equal(rounds(paused)[0].content.outcome,'disagreement');
+ assert.equal(paused.state.writeAccess.verifiedCheckpoint,true);
+ const checkpoint=paused.state.teamCheckpointHash,version=paused.version;
+ assert.equal(paused.resume.available,true);
+ assert.equal(paused.resume.phase,'tester');
+ assert.equal(paused.resume.checkpointHash,checkpoint);
+ const before=f.calls.length;
+ assert.equal((await f.post('/studio/chats/'+f.chat.id+'/retry',{requestId:crypto.randomUUID(),expectedVersion:version,mode:'resume'})).status,202);
+ await f.s.wait(f.chat.id);
+ const done=f.s.detail(f.chat.id),after=f.calls.slice(before);
+ assert.equal(done.status,'awaiting_owner');
+ assert.equal(after[0].phase,'tester');
+ assert.equal(after.some(call=>call.phase==='builder'),false);
+ assert.equal(done.id,paused.id);
+ assert.equal(done.executions.filter(e=>e.phase==='builder').length,1);
 });
 
 test('the first failed independent test convenes the authorized council before the Builder rewrites',async t=>{
@@ -236,4 +267,79 @@ test('a Codex council answer requires exactly one final agent message',()=>{
  const raw=[{type:'item.completed',item:{type:'agent_message',text:'{"report":"first","files":[]}'}},{type:'item.completed',item:{type:'agent_message',text:'{"report":"second","files":[]}'}},{type:'turn.completed'}].map(x=>JSON.stringify(x)).join('\n');
  assert.equal(parseDemoCli('codex',raw).report,'second');
  assert.throws(()=>parseDemoCli('codex',raw,8192,{singleFinal:true}),/exactly one/);
+});
+
+for(const unknown of [false,true])test('original Tester diagnostics reach the council and dashboard; unknown='+unknown,async t=>{
+ const f=await workflowFixture(t,{fallback:false,council:simulatedCouncil({disagreeFirst:true})});
+ const original=f.s.workers.call;
+ f.s.workers.call=async function(agent,packet,...args){
+  if(packet.phase!=='tester')return original.call(this,agent,packet,...args);
+  throw {code:'worker_error',stopped:!unknown,unknownOutcome:unknown,diagnostics:{
+   reason:'native_exit',exitCode:1,stdout:'workspace routing discovery timed out',
+   stderr:'failed to refresh available models: request timed out\napi_key=fixture-private-value'
+  }};
+ };
+ const job=await f.run();
+ assert.equal(job.status,'paused');
+ const tester=job.executions.find(e=>e.phase==='tester');
+ const evidence=f.packets.find(p=>p.phase==='council_diagnosis').failure;
+ assert.equal(evidence.executionId,tester.id);
+ assert.match(job.state.failure.diagnostics.stdout,/workspace routing discovery timed out/);
+ assert.equal(job.state.failure.diagnostics.exitCode,1);
+ assert.equal(evidence.diagnostics?.exitCode,1);
+ assert.match(evidence.diagnostics.stderr,/failed to refresh available models/);
+ assert.doesNotMatch(JSON.stringify(evidence),/fixture-private-value/);
+ if(unknown){
+  const before=f.s.executions.list(job.id).length;
+  const retry=await f.post('/studio/chats/'+job.id+'/retry',{requestId:crypto.randomUUID(),expectedVersion:job.version,mode:'resume',availabilityFallback:true});
+  assert.equal(retry.status,409);
+  assert.equal(f.s.executions.list(job.id).length,before);
+ }
+});
+
+test('a council voter that starts and fails without termination evidence is unknown and authorizes no repair',async t=>{
+ const f=await workflowFixture(t,{mode:'builder-json-once',fallback:false,council:simulatedCouncil()});
+ const original=f.s.workers.call;
+ f.s.workers.call=async function(agent,packet,...args){
+  if(packet.phase==='council_diagnosis'){const execution=args[2];execution.onEvent?.({status:'running',pid:4321,birth:'fixture-birth',treeCaptured:false,launchAcknowledged:true});throw {code:'worker_error'};}
+  return original.call(this,agent,packet,...args);
+ };
+ const job=await f.run(),[round]=rounds(job);
+ assert.equal(round.content.outcome,'advice_only');
+ assert.match(job.state.alert,/could not be confirmed/i);
+ assert.equal(job.state.corrections||0,0);
+ assert.equal(job.events.some(e=>e.kind==='correction_started'),false);
+ const voters=job.executions.filter(e=>e.phase==='council_diagnosis'||e.phase==='council_synthesis');
+ assert.ok(voters.length>=2);assert.ok(voters.every(e=>e.status==='unknown'));
+});
+
+test('a completed council reply with an unusable envelope is failed, not unknown',async t=>{
+ const f=await workflowFixture(t,{mode:'builder-json-once',fallback:false,council:simulatedCouncil()});
+ const original=f.s.workers.call;
+ f.s.workers.call=async function(agent,packet,...args){
+  if(packet.phase==='council_diagnosis'){const execution=args[2];execution.onEvent?.({status:'running',pid:4321,birth:'fixture-birth',treeCaptured:false,launchAcknowledged:true});return {report:'{}',files:[{path:'unexpected.txt',content:'x'}],review:null};}
+  return original.call(this,agent,packet,...args);
+ };
+ const job=await f.run(),[round]=rounds(job);
+ assert.equal(round.content.outcome,'missing_quorum');
+ assert.equal(job.state.corrections||0,0);
+ assert.equal(job.events.some(e=>e.kind==='correction_started'),false);
+ const voters=job.executions.filter(e=>e.phase==='council_diagnosis');
+ assert.ok(voters.length>=2);assert.ok(voters.every(e=>e.status==='failed'));
+ assert.ok(voters.every(e=>e.evidence.outcome==='terminated'));
+});
+
+test('a council voter that fails before dispatch stays failed and does not block the agreed repair',async t=>{
+ const f=await workflowFixture(t,{mode:'builder-json-once',fallback:false,council:simulatedCouncil()});
+ const original=f.s.workers.call;let failed=false;
+ f.s.workers.call=async function(agent,packet,...args){
+  if(packet.phase==='council_diagnosis'&&!failed){failed=true;throw {code:'worker_error'};}
+  return original.call(this,agent,packet,...args);
+ };
+ const job=await f.run(),[round]=rounds(job);
+ assert.equal(round.content.outcome,'agreed');
+ assert.equal(job.state.corrections,1);
+ assert.ok(job.events.some(e=>e.kind==='correction_started'));
+ const failedExecution=job.executions.find(e=>e.phase==='council_diagnosis'&&e.status==='failed');
+ assert.ok(failedExecution);assert.equal(failedExecution.evidence.outcome,'terminated');
 });

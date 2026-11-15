@@ -49,12 +49,12 @@ test('a large worker packet is not rejected by the approved context byte count',
  const f=fixture(t),{execution}=f.begin(),body={...f.body,messages:[{role:'user',content:'x'.repeat(30000)}]};
  assert.ok(Buffer.byteLength(JSON.stringify(body))>24000);assert.doesNotThrow(()=>f.s.failover.reserve(f.j.id,execution,body));
 });
-test('Studio DeepSeek defaults to an explicit 8192-token output bound',async t=>{
+test('Studio DeepSeek defaults to an explicit 32768-token output bound',async t=>{
  const f=fixture(t),proposal=f.s.runScope.sendProposal(f.j.id);
- assert.equal(proposal.limits.paid.maxOutput,8192);
- let sent=null;f.r.team.fetch=async(_url,options)=>{sent=JSON.parse(options.body);return streamResponse({report:'LOCAL 8192 FIXTURE',files:[]});};
+ assert.equal(proposal.limits.paid.maxOutput,32768);
+ let sent=null;f.r.team.fetch=async(_url,options)=>{sent=JSON.parse(options.body);return streamResponse({report:'LOCAL 32768 FIXTURE',files:[]});};
  const result=await new StudioWorkers(f.r.team).call('deepseek',{phase:'builder'},f.s.root(f.p.id).root,new AbortController().signal,{executionId:'fixture-output',chatId:f.j.id,usage:{start(){},record(){}},onEvent(){}});
- assert.equal(result.report,'LOCAL 8192 FIXTURE');assert.equal(sent.max_tokens,8192);assert.equal(sent.stream,true);
+ assert.equal(result.report,'LOCAL 32768 FIXTURE');assert.equal(sent.max_tokens,32768);assert.equal(sent.stream,true);
 });
 test('stale pricing and zero balance are display-only status, not a dispatch rejection',t=>{
  const f=fixture(t),{execution}=f.begin();f.r.db.prepare('UPDATE deepseek_balance_observation SET available_usd=0,checked_at=?').run('2000-01-01T00:00:00Z');
@@ -101,7 +101,10 @@ test('DeepSeek stream fixtures record the failed check without persisting provid
   const execution={executionId:id,chatId:j.id,nativeLimits:j.state.runApproval,fallbackBudget:f.s.failover,usage:f.s.usage,onEvent:e=>f.s.executions.record(id,e)};
   await assert.rejects(()=>f.s.workers.call('deepseek',{phase:'builder'},repo.root,new AbortController().signal,execution),e=>e.code===code&&Boolean(e.unknownOutcome)===unknown&&!e.message.includes('PRIVATE_'));
   const detail=f.s.detail(j.id);
-  assert.deepEqual(detail.executions[0].evidence.deepseekResponse,{failedCheck:check,completionObserved,finishReason,usageReported,httpStatus:200});
+  const diagnostic=detail.executions[0].evidence.deepseekResponse;
+  assert.deepEqual(Object.fromEntries(['failedCheck','completionObserved','finishReason','usageReported','httpStatus'].map(key=>[key,diagnostic[key]])),{failedCheck:check,completionObserved,finishReason,usageReported,httpStatus:200});
+  assert.ok(diagnostic.rawStreamBytes>0);assert.ok(diagnostic.limits.raw>diagnostic.limits.payload);
+  assert.equal(JSON.stringify(diagnostic).includes('PRIVATE_'),false);
   if(finishReason==='length'){
    const usage=detail.events.find(e=>e.kind==='api_usage').content;
    assert.equal(usage.outcome,'incomplete');assert.equal(usage.output,4096);

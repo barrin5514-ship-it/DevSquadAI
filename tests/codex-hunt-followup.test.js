@@ -11,11 +11,11 @@ test('two builds reach owner review in the same chat and folder under separate r
  const workers={
   async call(agent,packet){
    packets.push({agent,phase:packet.phase,goal:packet.goal});
-   if(packet.phase==='builder')return {report:'SIMULATED Builder',files:[{path:'index.html',content:packet.goal}]};
-   if(packet.phase==='tester')return {report:'SIMULATED Tester',files:[{path:'page.test.mjs',content:'// independent fixture '+packet.goal}]};
+   if(packet.phase==='builder')return {report:'SIMULATED Builder',methodEvidence:{mainCheck:'fixture verification',dataBoundary:'Disposable fixture data only.'},files:[{path:'index.html',content:packet.goal},{path:'builder.test.mjs',content:'// simulated smoke source'}]};
+   if(packet.phase==='tester')return {report:'SIMULATED Tester',methodEvidence:{testPlan:'Check the requested fixture behavior independently.',failureCheck:'fixture verification'},files:[{path:'page.test.mjs',content:'// independent fixture '+packet.goal}]};
    return {report:'SIMULATED Reviewer',files:[],review:{...packet.reviewBinding,decision:'approved',summary:'SIMULATED review',findings:[]}};
   },
-  async tests(){return {executed:true,passed:true,count:1,failed:0,summary:'SIMULATED test evidence'};}
+  async tests(){return {executed:true,passed:true,exitCode:0,names:[{name:'fixture verification',passed:true}],count:1,failed:0,summary:'SIMULATED test evidence'};}
  };
  const app=createApp(loadConfig({DATABASE_PATH:path.join(temp,'main.sqlite'),WORKSPACE_DIR:path.join(temp,'projects'),BACKUP_DIR:path.join(temp,'backup')}),{studioOptions:{workers},fetchImpl:async()=>{throw Error('No network');}});
  const s=app.team.studio;

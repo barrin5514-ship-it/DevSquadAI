@@ -19,7 +19,7 @@ test('completed length response settles reported usage without accepting any par
  const f=fixture(t);let calls=0,sent;
  f.app.team.fetch=async(_url,o)=>{calls++;sent=JSON.parse(o.body);return new Response(frame({model:'deepseek-flash',choices:[{delta:{content:'{"report":"partial","files":[]}'},finish_reason:'length'}],usage:{prompt_tokens:30,completion_tokens:8192,total_tokens:8222}})+'data: [DONE]\n\n');};
  await assert.rejects(()=>f.s.workers.call('deepseek',{phase:'builder'},f.repo.root,new AbortController().signal,f.execution),e=>e.code==='response_truncated'&&e.unknownOutcome===false);
- assert.equal(sent.max_tokens,8192);assert.equal(calls,1);
+ assert.equal(sent.max_tokens,32768);assert.equal(calls,1);
  const reservation=f.app.db.prepare('SELECT status,reserved_usd,usage FROM studio_api_reservations WHERE execution_id=?').get(f.id);
  assert.equal(reservation.status,'completed');assert.equal(reservation.reserved_usd,0.0098394);assert.equal(JSON.parse(reservation.usage).output,8192);
  const detail=f.s.detail(f.job.id),usage=detail.events.find(e=>e.kind==='api_usage').content;

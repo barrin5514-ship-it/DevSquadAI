@@ -65,7 +65,7 @@ export class NemotronWorker {
    data=await adapter.request(p.base+'/chat/completions',body);
    const mismatch=data?.model!==nemotronModel;
    if(mismatch)execution.onEvent?.({modelDiscrepancy:{expected:nemotronModel,reported:typeof data?.model==='string'&&/^[\w/.: -]{1,200}$/.test(data.model)?data.model:'Unrecognized'}});
-   try{result=adapter.parseGeneration(data);}catch(e){if(mismatch)e.code='model_mismatch';throw e;}
+   try{result=adapter.parseGeneration(data);}catch(e){if(mismatch)e.code='model_mismatch';else if(e.finishReason==='length'&&e.usage&&data.usage?.cost===0)e.code='response_truncated';throw e;}
    if(mismatch)throw failure('model_mismatch','OpenRouter reported a different model; response rejected.',{usage:result.usage});
    if(typeof data.usage?.cost==='number'&&data.usage.cost!==0)throw failure('paid_response','Free endpoint reported a nonzero cost; stopped.',{usage:result.usage});
    let value;
@@ -86,7 +86,7 @@ export class NemotronWorker {
 }
 
 export function validWorkerResponse(v,packet){
- if(!v||!['files,report,review','contextRequests,files,report,review'].includes(Object.keys(v).sort().join(','))||typeof v.report!=='string'||!v.report.trim()||v.report.length>6000||!Array.isArray(v.files)||v.files.length>40||!v.files.every(f=>f&&Object.keys(f).sort().join(',')==='content,path'&&typeof f.path==='string'&&typeof f.content==='string'))return false;
+ if(!v||Object.keys(v).filter(k=>k!=='contextRequests'&&k!=='methodEvidence').sort().join(',')!=='files,report,review'||typeof v.report!=='string'||!v.report.trim()||v.report.length>6000||!Array.isArray(v.files)||v.files.length>40||!v.files.every(f=>f&&Object.keys(f).sort().join(',')==='content,path'&&typeof f.path==='string'&&typeof f.content==='string'))return false;
  if(v.contextRequests!=null&&!Array.isArray(v.contextRequests))return false;
  if(v.contextRequests?.length)return !!packet.projectContext&&v.files.length===0&&v.review===null;
  if(packet.phase!=='reviewer')return v.review===null;

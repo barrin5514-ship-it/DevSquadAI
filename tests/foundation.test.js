@@ -84,7 +84,7 @@ test('malformed and oversized JSON return safe client errors',async t=>{
  const f=fixture(t),server=f.runtime.app.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>new Promise(r=>server.close(r)));
  const {data:{token}}=await (await fetch('http://127.0.0.1:'+server.address().port+'/api/console/session')).json();
  const url=`http://127.0.0.1:${server.address().port}/api/projects`;
- for(const [body,status] of [['{broken',400],[JSON.stringify({name:'x'.repeat(40000)}),413]]){const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-dashboard-token':token},body});assert.equal(response.status,status);assert.ok(!(await response.text()).includes('stack'));}
+ for(const [body,status] of [['{broken',400],[JSON.stringify({name:'x'.repeat(40000)}),400],[JSON.stringify({name:'x'.repeat(1100000)}),413]]){const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-dashboard-token':token},body});assert.equal(response.status,status);assert.ok(!(await response.text()).includes('stack'));}
 });
 test('dangling workspace junctions are rejected before writes',t=>{const f=fixture(t);const target=path.join(f.root,'gone');fs.mkdirSync(target);fs.symlinkSync(target,path.join(f.config.workspace,'dangling'),process.platform==='win32'?'junction':'dir');fs.rmdirSync(target);assert.throws(()=>f.runtime.workspace.resolve('dangling/file.txt'),/links are not allowed/);});
 test('backup directory failures return a safe message',async t=>{const f=fixture(t);const target=path.join(f.root,'occupied');fs.writeFileSync(target,'file');await assert.rejects(()=>backupDatabase(f.runtime.db,target),{message:'Backup failed; existing database and backups were preserved'});});

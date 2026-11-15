@@ -30,9 +30,10 @@ export function createApp(config, options = {}) {
     const team = new TeamOrchestrator(store,workspace,config,ai.usage,options);
     team.studio=new ProjectStudio(team,service,options.studioOptions||{});team.studio.roleManager=new StudioRoles(team.studio);
     team.preview=new WorkspacePreview(team.studio);team.projectConnections=new ProjectConnections(team.studio,options.projectConnectionOptions||{});team.studio.projectsManager=team.projectConnections;team.fileActions=new WorkspaceFileActions(team.studio,options.fileActionOptions||{});
+    team.studio.handoffs.recoverInterrupted();
     // Close the network-only preview brokers with this backend, including tests.
     const listen=app.listen.bind(app);app.listen=(...args)=>{const server=listen(...args);server.once('close',()=>{team.preview.close();team.fileActions.close();});return server;};
-    const access=dashboardAccess(),parseJSON=express.json({limit:'32kb'}),legacy=controllers(store,service,config);
+    const access=dashboardAccess(),parseJSON=express.json({limit:'1mb'}),legacy=controllers(store,service,config);
     app.disable('x-powered-by');
     app.use('/api/console',parseJSON,consoleRoutes(team,service,access));
     app.use('/api/team',access.local,access.requireToken,parseJSON,teamRoutes(team));

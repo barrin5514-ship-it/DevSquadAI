@@ -186,3 +186,21 @@ test('reattaching the same media to a paused Builder preserves Retry without ove
  assert.ok(done.events.some(e=>e.kind==='media_spec_reused'));
  assert.deepEqual(f.calls.map(c=>c.phase),['builder','builder','tester','reviewer']);
 });
+
+test('credential-like visible image text is withheld before spec persistence, Builder, or a second reader',async t=>{
+ let primary=0,fallback=0;
+ const marker='offline-media-fixture-private-value';
+ const f=await workflowFixture(t,{mediaOptions:{
+  frames:simulatedFrames,
+  nemotron:async()=>{primary++;return {reply:JSON.stringify({...JSON.parse(answer),visibleText:'SERVICE_API_KEY='+marker})};},
+  codex:async()=>{fallback++;return {reply:answer};}
+ }});
+ mediaSend(f);
+ const done=await f.run();
+ assert.equal(done.status,'paused');
+ assert.equal(primary,1);
+ assert.equal(fallback,0);
+ assert.equal(f.calls.length,0);
+ assert.ok(!done.events.some(event=>event.kind==='media_spec_saved'));
+ assert.ok(!JSON.stringify(done).includes(marker));
+});

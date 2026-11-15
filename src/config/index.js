@@ -1,3 +1,4 @@
+import {deepseekStreamLimits,streamLimits} from '../providers/deepseek-stream.js';
 import path from 'node:path';
 import { aiConfig } from '../providers/config.js';
 export function loadConfig(env = process.env) {
@@ -7,6 +8,7 @@ export function loadConfig(env = process.env) {
   if (!/^[A-Z_][A-Z0-9_]*$/.test(config.apiKeyEnv) || !['silent','error','info'].includes(config.logLevel)) throw new Error('Invalid configuration');
   const inside = (root, item) => { const r = path.relative(root, item); return !r || (!r.startsWith('..') && !path.isAbsolute(r)); };
   if (inside(config.workspace, config.database) || inside(config.workspace, config.backups) || inside(config.backups, config.database)) throw new Error('Database, workspace and backup storage must be separate');
+  config.deepseekStream=streamLimits(Object.fromEntries(Object.keys(deepseekStreamLimits).filter(key=>env['DEEPSEEK_STREAM_'+key.toUpperCase()]!==undefined).map(key=>[key,Number(env['DEEPSEEK_STREAM_'+key.toUpperCase()])])));
   config.ai = aiConfig(env);
   config.studioTimeouts={tests:integer('STUDIO_TEST_TIMEOUT_MS',60000,1200000),deepseek:integer('STUDIO_DEEPSEEK_TIMEOUT_MS',90000,1200000),'codex-personal':integer('STUDIO_CODEX_TIMEOUT_MS',300000,1200000),'codex-school':integer('STUDIO_CODEX_TIMEOUT_MS',300000,1200000),'claude-code':integer('STUDIO_CLAUDE_TIMEOUT_MS',300000,1200000)};
   const thresholds=['MODEL_USAGE_NOTICE_PERCENT','MODEL_USAGE_WARNING_PERCENT','MODEL_USAGE_CRITICAL_PERCENT'].map((key,i)=>integer(key,[70,85,95][i],99));if(!(thresholds[0]<thresholds[1]&&thresholds[1]<thresholds[2]))throw Error('Model usage warning thresholds must increase below 100');
@@ -15,12 +17,7 @@ export function loadConfig(env = process.env) {
   config.teamFocus = env.TEAM_FOCUS === 'big_three' ? 'big_three' : 'legacy';
   // This token is for one fixed read-only handoff endpoint, not code pushes.
   config.handoff = {token:env.GITHUB_HANDOFF_TOKEN||'',readOnlyConfirmed:env.GITHUB_HANDOFF_READONLY_CONFIRMED==='true'};
-  // Studio checkpoint handoffs use the existing Zapier Catch Hook. The callback
-  // is a separate capability token; it is never the dashboard or provider key.
-  config.studioZapier = {
-    enabled: env.STUDIO_ZAPIER_HANDOFFS === 'true',
-    callbackToken: env.STUDIO_ZAPIER_CALLBACK_TOKEN || '',
-    handoffTimeoutMs: integer('STUDIO_HANDOFF_TIMEOUT_MS', 120000, 900000)
-  };
+  // Keep the retired callback token available to redact legacy credentials.
+  config.studioZapier = {callbackToken: env.STUDIO_ZAPIER_CALLBACK_TOKEN || ''};
   return Object.freeze(config);
 }

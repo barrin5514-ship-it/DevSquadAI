@@ -1,106 +1,133 @@
+import fs from 'node:fs';
 import {ApiError} from '../middleware/errors.js';
 import {transaction} from '../middleware/ai-validation.js';
 import {hashText} from './project-files.js';
-const now=()=>new Date().toISOString();
+import {hasIndependentTests} from './studio-independence.js';
 
-// A Studio handoff is a durable checkpoint transfer, not a worker. The trigger
-// carries hashes and identities only. The callback is idempotent and can only
-// release the one next role for the exact saved execution.
+const now=()=>new Date().toISOString();
+const nextRole={builder:'tester',tester:'reviewer'};
+const checkpointPattern=/^[a-f0-9]{64}$/;
+const unfinished=new Set(['starting','waiting','running','stopping']);
+
 export class StudioHandoffs {
- constructor(studio,{waiters=new Map()}={}){
-  this.studio=studio;this.db=studio.db;this.waiters=waiters;
- }
+ constructor(studio){this.studio=studio;this.db=studio.db;}
  get(id){const row=this.db.prepare('SELECT * FROM studio_handoffs WHERE id=?').get(id);if(!row)throw new ApiError(404,'Studio handoff not found');return {...row,detail:JSON.parse(row.detail)};}
- list(chat){return this.db.prepare('SELECT id FROM studio_handoffs WHERE chat_id=? ORDER BY created_at,id').all(chat).map(r=>this.get(r.id));}
- latest(chat){const rows=this.list(chat);return rows.at(-1)||null;}
- mode(){return this.studio.team.config.studioZapier?.enabled?'zapier':'local';}
- create({chat,phase,nextPhase,checkpointHash,testEvidenceHash=null,executionId=null}){
-  const j=this.studio.get(chat);
-  if(!['builder','tester'].includes(phase)||!['tester','reviewer'].includes(nextPhase)||!/^[a-f0-9]{64}$/.test(checkpointHash||''))throw new ApiError(409,'The saved checkpoint is not eligible for a Studio handoff.');
-  const id='hof_'+hashText(JSON.stringify({chatId:chat,requestId:j.request_id,phase,checkpointHash,testEvidenceHash:testEvidenceHash||''})).slice(0,48);
-  const existing=this.db.prepare('SELECT id FROM studio_handoffs WHERE id=?').get(id);
-  if(existing)return this.get(id);
-  const time=now(),mode=this.mode();
-  const detail={handoffId:id,phase,nextPhase,checkpointHash,testEvidenceHash:testEvidenceHash||null,executionId:executionId||null,mode};
-  transaction(this.db,()=>{
-   this.db.prepare("INSERT INTO studio_handoffs(id,chat_id,project_id,request_id,phase,next_phase,checkpoint_hash,test_evidence_hash,status,mode,detail,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,? ,?,?,?,?)").run(id,chat,j.project_id,j.request_id,phase,nextPhase,checkpointHash,testEvidenceHash||null,'pending',mode,JSON.stringify(detail),time,time);
-   this.studio.event(chat,'handoff_created',detail);
-  });
-  return this.get(id);
- }
- set(id,status,extra={}){
-  const row=this.get(id),detail={...row.detail,...extra};
-  this.db.prepare('UPDATE studio_handoffs SET status=?,detail=?,updated_at=?,delivered_at=CASE WHEN ? IS NOT NULL THEN ? ELSE delivered_at END,accepted_at=CASE WHEN ? IS NOT NULL THEN ? ELSE accepted_at END WHERE id=?').run(status,JSON.stringify(detail),now(),extra.deliveredAt||null,extra.deliveredAt||null,extra.acceptedAt||null,extra.acceptedAt||null,id);
-  this.studio.event(row.chat_id,'handoff_'+status,detail);
-  return this.get(id);
- }
- async send(id,{signal}={}){
-  const row=this.get(id);
-  if(['accepted','local','sent','delivered'].includes(row.status))return {status:row.status,handoffId:id};
-  if(row.status!=='pending')return {status:row.status,handoffId:id,reason:row.detail.reason||'This handoff is no longer pending.'};
-  if(row.mode==='local'){
-   const saved=this.set(id,'local',{reason:'Zapier Studio handoffs are not enabled; the existing local checkpoint transition was used.'});
-   return {status:'local',handoffId:id,handoff:saved};
-  }
-  const webhook=this.studio.team.webhook;
-  if(!webhook?.status().configured||!webhook?.status().enabled){
-   const saved=this.set(id,'blocked',{reason:'Enable the saved Zapier Catch Hook before starting a Studio run.'});
-   return {status:'blocked',handoffId:id,reason:saved.detail.reason,handoff:saved};
-  }
-  if(!this.studio.team.config.studioZapier?.callbackToken){
-   const saved=this.set(id,'blocked',{reason:'STUDIO_ZAPIER_CALLBACK_TOKEN is not configured; no Next-role callback can be verified.'});
-   return {status:'blocked',handoffId:id,reason:saved.detail.reason,handoff:saved};
-  }
-  this.set(id,'sending',{delivery:'sending'});
-  const delivered=await webhook.sendStudioHandoff({handoffId:id,projectId:row.project_id,chatId:row.chat_id,requestId:row.request_id,phase:row.phase,nextPhase:row.next_phase,checkpointHash:row.checkpoint_hash,testEvidenceHash:row.test_evidence_hash,executionId:row.detail.executionId||null,createdAt:row.created_at},{signal});
-  if(this.get(id).status==='accepted')return {status:'delivered',handoffId:id,handoff:this.get(id)};
-  if(delivered.status==='delivered'||delivered.status==='already_attempted'){
-   if(this.get(id).status==='accepted')return {status:'delivered',handoffId:id,handoff:this.get(id)};
-   const saved=this.set(id,'sent',{deliveredAt:now(),delivery:delivered.status,httpStatus:delivered.httpStatus??null});
-   return {status:'delivered',handoffId:id,handoff:saved};
-  }
-  const reason=delivered.status==='disabled'?'Zapier delivery is disabled.':delivered.status==='unknown'?'Zapier delivery outcome is unknown; no retry was made.':'Zapier delivery failed'+(delivered.httpStatus?' HTTP '+delivered.httpStatus:'')+'; no retry was made.';
-  const saved=this.set(id,delivered.status==='unknown'?'unknown':'failed',{reason,delivery:delivered.status,httpStatus:delivered.httpStatus??null});
-  return {status:saved.status,handoffId:id,reason,handoff:saved};
- }
- fallback(id,reason){
-  const row=this.get(id);
-  if(row.status==='local')return {status:'local',handoffId:id,handoff:row};
-  if(row.status==='accepted')return {status:'accepted',handoffId:id,handoff:row};
-  if(!['pending','sending','sent','failed','unknown','timed_out'].includes(row.status))throw new ApiError(409,'This handoff is not eligible for a local fallback.');
-  const saved=this.set(id,'local',{fallback:true,fallbackReason:reason,fallbackAt:now()});
-  return {status:'local',handoffId:id,handoff:saved};
- }
- wait(id,{signal,timeoutMs=this.studio.team.config.studioZapier?.handoffTimeoutMs||120000}={}){
-  const row=this.get(id);
-  if(row.status==='accepted'||row.status==='local')return Promise.resolve({accepted:true,status:row.status});
-  if(row.status!=='sent')return Promise.resolve({accepted:false,status:row.status,reason:row.detail.reason||'The handoff is not awaiting a callback.'});
-  return new Promise(resolve=>{
-   let done=false,timer;
-   const finish=value=>{if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener('abort',stop);this.waiters.delete(id);resolve(value);};
-   const stop=()=>finish({accepted:false,status:'stopped',reason:'The owner stopped the run while waiting for the callback.'});
-   if(signal?.aborted)return stop();
-   signal?.addEventListener('abort',stop,{once:true});
-   this.waiters.set(id,value=>finish(value));
-   timer=setTimeout(()=>{const saved=this.set(id,'timed_out',{reason:'No verified Zapier callback arrived before the handoff timeout. No retry was started.'});finish({accepted:false,status:'timed_out',reason:saved.detail.reason});},Math.max(1000,Math.min(900000,Number(timeoutMs)||120000)));
-   timer.unref?.();
-  });
- }
- accept(id,body={}, {source='zapier'}={}){
-  const row=this.get(id);
-  if(row.status==='accepted')return {status:'already_accepted',handoffId:id};
-  if(!['sending','sent'].includes(row.status))throw new ApiError(409,'This handoff is not awaiting a verified callback.');
-  if(body.handoffId!==id||body.chatId!==row.chat_id||body.requestId!==row.request_id||body.phase!==row.phase||body.nextPhase!==row.next_phase||body.checkpointHash!==row.checkpoint_hash||(body.testEvidenceHash??null)!==(row.test_evidence_hash??null)||body.action!=='continue')throw new ApiError(409,'The callback does not match the saved handoff, checkpoint and next role.');
-  const j=this.studio.get(row.chat_id);
-  if(j.request_id!==row.request_id||j.status!=='running'||j.state.phase!==row.phase||j.state.activeExecutionId)throw new ApiError(409,'The run moved before this callback; no duplicate next role was started.');
-  const repo=this.studio.root(j.project_id);
-  if(repo.fingerprint()!==row.checkpoint_hash)throw new ApiError(409,'The saved checkpoint changed after the handoff; no next role was started.');
+ list(chat){return this.db.prepare('SELECT id FROM studio_handoffs WHERE chat_id=? ORDER BY rowid').all(chat).map(r=>this.get(r.id));}
+ latest(chat){const row=this.db.prepare('SELECT id FROM studio_handoffs WHERE chat_id=? ORDER BY rowid DESC LIMIT 1').get(chat);return row?this.get(row.id):null;}
+
+ advance({chat,phase,nextPhase,checkpointHash,testEvidenceHash,agent,executionId,settledExecutionId}){
+  const s=this.studio;
   return transaction(this.db,()=>{
-   const live=this.db.prepare('SELECT status FROM studio_handoffs WHERE id=?').get(id);
-   if(!live||!['sending','sent'].includes(live.status))throw new ApiError(409,'This handoff was already consumed or expired.');
-   const saved=this.set(id,'accepted',{acceptedAt:now(),source,action:'continue'});
-   this.waiters.get(id)?.({accepted:true,status:'accepted',handoffId:id,handoff:saved});
-   return {status:'accepted',handoffId:id,nextPhase:row.next_phase};
+   const j=s.get(chat),repo=s.root(j.project_id),lock=s.lock(chat);
+   if(nextRole[phase]!==nextPhase||j.status!=='running'||j.state.phase!==phase||lock?.root!==fs.realpathSync.native(repo.root)||
+      !checkpointPattern.test(checkpointHash||'')||repo.fingerprint()!==checkpointHash||
+      hashText(JSON.stringify(j.state.tests))!==testEvidenceHash)throw new ApiError(409,'The saved checkpoint changed before the local handoff.');
+   const id='hof_'+hashText(JSON.stringify({chatId:chat,requestId:j.request_id,phase,checkpointHash,testEvidenceHash})).slice(0,48);
+   const detail={handoffId:id,phase,nextPhase,checkpointHash,testEvidenceHash,executionId,settledExecutionId,mode:'local'};
+   const time=now();
+   const inserted=this.db.prepare("INSERT INTO studio_handoffs(id,chat_id,project_id,request_id,phase,next_phase,checkpoint_hash,test_evidence_hash,status,mode,detail,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,'local','local',?,?,?) ON CONFLICT(id) DO NOTHING").run(id,chat,j.project_id,j.request_id,phase,nextPhase,checkpointHash,testEvidenceHash,JSON.stringify(detail),time,time);
+   if(inserted.changes!==1)throw new ApiError(409,'This checkpoint was already handed off.');
+   s.releaseWrite(chat,{executionId:settledExecutionId,reason:phase==='builder'?'builder_checkpoint_saved':'test_evidence_saved',keepClaim:true,checkpointHash});
+   s.event(chat,'handoff_created',detail,agent);
+   s.event(chat,'handoff_local',detail,agent);
+   s.change(chat,'running',{handoffId:id,phase:nextPhase,nextPhase,teamCheckpointHash:checkpointHash,currentAgent:null},'handoff_continue',agent);
   });
+ }
+
+ recoverInterrupted(){
+  const s=this.studio;
+  const rows=this.db.prepare("SELECT id FROM studio_chats WHERE status IN ('running','stopping','paused')").all();
+  for(const {id} of rows){
+   const j=s.get(id),handoff=this.latest(id);
+   const scoped=handoff?.request_id===j.request_id&&handoff.project_id===j.project_id&&nextRole[handoff.phase]===handoff.next_phase&&[handoff.phase,handoff.next_phase].includes(j.state.phase);
+   const legacy=scoped&&handoff.mode==='zapier';
+   const legacyConfirmed=legacy&&handoff.status==='accepted'&&!!handoff.accepted_at&&handoff.detail.source==='zapier'&&handoff.detail.action==='continue';
+   if(j.status==='paused'&&(!legacy||j.state.failure))continue;
+   const executions=s.executions.list(id).filter(e=>e.request_id===j.request_id&&!e.phase.startsWith('council_'));
+   const last=executions.at(-1),write=j.state.writeAccess;
+   const split=j.state.outputContinuation;
+   if(j.status==='running'&&j.state.runApproval?.adaptiveBatches&&split?.requestId===j.request_id&&split.phase===j.state.phase&&split.executionId===last?.id&&last.status==='failed'&&last.evidence.code==='response_truncated'&&
+      !j.state.activeExecutionId&&write?.status==='released'&&write.executionId===last.id&&write.verifiedCheckpoint===true&&write.checkpointHash===split.checkpointHash){
+    try{
+     const repo=s.root(j.project_id);
+     if(repo.root!==j.state.pinnedRoot||hashText(repo.root)!==last.root_hash||repo.fingerprint()!==split.checkpointHash)throw new ApiError(409,'The saved continuation checkpoint changed.');
+     s.runScope.check(j,j.request_id);
+     s.service.verify(j.project_id,repo.root);
+     s.projectsManager?.assertWrite(j.project_id);
+     s.claimWorkspace(id,repo.root,{continuation:true});
+     s.event(id,'output_continuation_recovered',{executionId:last.id,checkpointHash:split.checkpointHash},last.agent);
+     s.scheduleRun(id);
+    }catch{
+     s.change(id,'paused',{currentAgent:null,alert:'The saved output continuation could not be authorized after restart.'},'output_continuation_blocked');
+    }
+    continue;
+   }
+   if(j.status==='running'&&!j.state.ownerQuestion&&j.state.ownerAnswer?.executionId===last?.id&&last?.status==='owner_question'&&
+      j.state.phase===last.phase&&!j.state.activeExecutionId&&write?.status==='held'&&!write.executionId&&write.requestId===j.request_id){
+    try{
+     const repo=s.root(j.project_id);
+     if(repo.root!==j.state.pinnedRoot||hashText(repo.root)!==last.root_hash||repo.fingerprint()!==last.checkpoint_hash)throw new ApiError(409,'The answered question checkpoint changed.');
+     s.runScope.check(j,j.request_id);
+     s.service.verify(j.project_id,repo.root);
+     s.projectsManager?.assertWrite(j.project_id);
+     s.claimWorkspace(id,repo.root,{continuation:true});
+     s.scheduleRun(id);
+     continue;
+    }catch{
+     s.releaseWrite(id,{executionId:last.id,reason:'answer_resume_blocked'});
+     s.change(id,'paused',{alert:'Your answer is saved. Review the workspace and run approval before retrying the saved stage.'},'answer_resume_blocked');
+     continue;
+    }
+   }
+   const source=scoped&&executions.find(e=>e.id===handoff.detail.executionId);
+   const anchor=scoped&&executions.find(e=>e.id===(handoff.detail.settledExecutionId||handoff.detail.executionId));
+   const verifiedSource=source?.status==='completed'&&(handoff.phase==='builder'?source.phase==='builder':source.phase==='tests'&&source.agent==='application-tests'&&source.checkpoint_hash===handoff.checkpoint_hash);
+   const verifiedRelease=write?.status==='released'&&write.requestId===j.request_id&&write.executionId===anchor?.id&&write.verifiedCheckpoint===true&&write.checkpointHash===handoff?.checkpoint_hash;
+   const atomicLocal=scoped&&handoff.mode==='local'&&handoff.status==='local'&&handoff.id===j.state.handoffId&&j.state.phase===handoff.next_phase&&j.state.teamCheckpointHash===handoff.checkpoint_hash&&handoff.detail.settledExecutionId===anchor?.id;
+   if(j.status!=='stopping'&&verifiedSource&&anchor&&anchor===last&&!j.state.activeExecutionId&&(verifiedRelease||atomicLocal)){
+    if(legacy&&!legacyConfirmed){
+     this.pause(j,handoff,'The outcome of the legacy Zapier handoff could not be confirmed. Retry the saved next role locally when the checkpoint is available.');
+     continue;
+    }
+    try{
+     if(j.status!=='running'||!legacyConfirmed&&(handoff.mode!=='local'||!['local','pending'].includes(handoff.status)))throw new ApiError(409,'The saved handoff requires a local Retry.');
+     const repo=s.root(j.project_id),next=handoff.next_phase,checkpoint=handoff.checkpoint_hash;
+     if(j.state.pinnedRoot!==repo.root||source.root_hash!==hashText(repo.root)||anchor.root_hash!==source.root_hash||repo.fingerprint()!==checkpoint||hashText(JSON.stringify(j.state.tests))!==handoff.test_evidence_hash||
+        next==='reviewer'&&!hasIndependentTests(s,j,repo,{verifyDependencies:true}))throw new ApiError(409,'The saved files or passing test evidence changed. Review the checkpoint before retrying.');
+     if(j.state.runApproval?.mode!=='team-send')throw new ApiError(409,'The original Send approval cannot be verified. Retry the saved next role locally.');
+     s.runScope.check({...j,state:{...j.state,phase:next,teamCheckpointHash:checkpoint}},j.request_id);
+     s.service.verify(j.project_id,repo.root);
+     s.projectsManager?.assertWrite(j.project_id);
+     transaction(this.db,()=>{
+      s.claimWorkspace(id,repo.root,{continuation:true});
+      if(handoff.status==='pending')this.db.prepare("UPDATE studio_handoffs SET status='local',updated_at=? WHERE id=?").run(now(),handoff.id);
+      s.change(id,'running',{handoffId:handoff.id,phase:next,nextPhase:next,teamCheckpointHash:checkpoint,currentAgent:null,alert:null},'handoff_resumed');
+     });
+     s.scheduleRun(id);
+    }catch(error){
+     if(atomicLocal&&write?.status==='held'&&write.requestId===j.request_id&&!write.executionId)s.releaseWrite(id,{executionId:anchor.id,keepClaim:true,reason:'startup_before_next_dispatch',checkpointHash:handoff.checkpoint_hash});
+     this.pause(j,handoff,error instanceof ApiError?error.message:'The checkpoint could not be verified. Inspect the saved files and retry locally when safe.');
+    }
+    continue;
+   }
+   if(j.status==='paused')continue;
+   for(const e of executions.filter(e=>unfinished.has(e.status)))s.executions.record(e.id,{status:'interrupted',interruptedAt:now(),outcome:'unknown'});
+   if(scoped&&source&&last&&last!==anchor&&j.state.phase===handoff.next_phase){
+    const next=handoff.next_phase;
+    const checkpoint=last.phase===next||next==='tester'&&last.phase==='tests'?last.checkpoint_hash:handoff.checkpoint_hash;
+    this.pause(j,handoff,'The previous '+next+' dispatch outcome is unknown. Verify that its writer stopped before retrying the saved step locally.',checkpoint);
+   }else if(legacy&&j.status!=='stopping'){
+    this.pause(j,handoff,'The legacy Zapier handoff outcome is unknown. Inspect the saved work and verify any previous writer before retrying locally.');
+   }else{
+    s.change(id,'paused',{alert:'The app restarted during work. The previous worker outcome is unknown; no verified checkpoint was accepted.'},'interrupted');
+   }
+  }
+  s.recoverStaleWrites();
+ }
+
+ pause(job,handoff,reason,checkpointHash=handoff.checkpoint_hash){
+  const phase=handoff.next_phase;
+  const failure={agent:job.state.roles[phase],phase,code:'handoff_recovery',checkpointHash,testEvidenceHash:handoff.test_evidence_hash,message:reason};
+  this.studio.change(job.id,'paused',{phase,failure,handoffId:handoff.id,alert:reason,currentAgent:null},'handoff_paused');
  }
 }

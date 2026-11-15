@@ -1,4 +1,4 @@
-import {deepseekStream} from './deepseek-stream.js';
+import {deepseekStream,streamLimits} from './deepseek-stream.js';
 import { ProviderError } from './config.js';
 import { classifyProviderFailure } from './diagnostics.js';
 import {createHash} from 'node:crypto';
@@ -37,6 +37,8 @@ export class ProviderAdapter {
     // timer, so a healthy keep-alive stream may exceed the old total deadline
     // while a silent stream still fails. Studio supplies its 180-second worker
     // inactivity bound; direct adapter callers keep the configured timeout.
+    const limits=streamed?streamLimits(this.streamLimits):null;let durationExpired=false;
+    const deadline=streamed?setTimeout(()=>{durationExpired=true;controller.abort();reader?.cancel().catch(()=>{});},limits.duration):null;
     let timer=null;const armTimer=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(),streamed?(this.streamIdleTimeout??this.timeout):this.timeout);};armTimer();
     let stream=null,reader=null;
     try {
@@ -55,11 +57,12 @@ export class ProviderAdapter {
         const error=new ProviderError('rate_limit');error.retryAt=this.cooldownUntil;error.httpStatus=429;throw error;
       }
       // Bound the decoded body, including streamed/chunked responses.
-      stream=response.ok&&this.id==='deepseek'&&body?.stream===true?deepseekStream(this.onStreamProgress):null;
-      const maxBodyBytes=stream?2000000:!body&&this.id==='openrouter'&&[this.base+'/models',this.base+'/models/user'].includes(url)?8000000:512000;
+      stream=response.ok&&this.id==='deepseek'&&body?.stream===true?deepseekStream(this.onStreamProgress,limits):null;
+      const maxBodyBytes=stream?limits.raw:!body&&this.id==='openrouter'&&[this.base+'/models',this.base+'/models/user'].includes(url)?8000000:512000;
       reader=response.body.getReader();let length=0;const chunks=[];
       while(true) { const {done,value}=await reader.read(); if(done)break; this.onResponseActivity?.();if(streamed)armTimer();length+=value.length;
-        if(length>maxBodyBytes){if(stream)diagnostic.deepseekResponse={...stream.metadata(),failedCheck:'body_limit'};await reader.cancel();throw new ProviderError(stream?'body_limit':'invalid_response');}if(stream)stream.write(value);else chunks.push(value); }
+        if(length>maxBodyBytes){if(stream)diagnostic.deepseekResponse={...stream.metadata(),rawStreamBytes:length,failedCheck:'body_limit',limitKind:'wire'};await reader.cancel();throw new ProviderError(stream?'body_limit':'invalid_response');}if(stream)stream.write(value);else chunks.push(value); }
+      if(durationExpired){const error=Error('Stream duration limit exceeded');error.code='duration_limit';throw error;}
       let data;try{data=stream?stream.end():JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch(error){if(response.ok)throw error;data={};}
       if(!response.ok){diagnostic.errorKind=classifyProviderFailure(response.status,data);const error=new ProviderError('provider_error');error.httpStatus=response.status;const retry=response.headers.get('retry-after');if(response.status===503&&retry){const n=Number(retry),date=Date.parse(retry);const wait=Number.isFinite(n)&&n>0?n*1000:Number.isFinite(date)?Math.max(1000,date-Date.now()):0;if(wait)error.retryAt=Date.now()+Math.min(wait,3600000);}throw error;}
       if(stream)diagnostic.deepseekResponse=stream.metadata();
@@ -75,12 +78,13 @@ export class ProviderAdapter {
       if(diagnostic.httpStatus&&!failure.httpStatus)failure.httpStatus=diagnostic.httpStatus;
       if(stream){
         const meta=stream.metadata();
-        diagnostic.deepseekResponse??={...meta,failedCheck:meta.failedCheck||'stream_read'};
+        if(failure.code==='body_limit'&&meta.limitKind==='payload')failure.message='Provider stream exceeded the bounded decoded payload safety limit. No complete response was accepted.';
+        diagnostic.deepseekResponse??={...meta,failedCheck:durationExpired?'duration_limit':meta.failedCheck||'stream_read'};
         // Accounting evidence from a failed stream cannot establish completion.
         failure.observedUsage=stream.observedUsage(this.model);
       }
       diagnostic.errorKind=diagnostic.errorKind||failure.code;failure.diagnostics=diagnostic;throw failure;
-    } finally { diagnostic.elapsedMs=Date.now()-started;clearTimeout(timer); }
+    } finally { diagnostic.elapsedMs=Date.now()-started;clearTimeout(timer);clearTimeout(deadline); }
   }
   async check() {
     const url=this.id==='cloudflare'?this.base+'/accounts/'+this.accountId+'/ai/models/search?search='+encodeURIComponent(this.model):this.id==='gemini'?`${this.base}/models/${encodeURIComponent(this.model.replace(/^models\//,''))}`: `${this.base}/models`;

@@ -30,12 +30,12 @@ test('SIMULATED exhausted School reviewer hands the same tested checkpoint to Pe
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'codex-credit-handoff-')),calls=[];let schoolFiles;
  const workers={nemotron:{status:()=>({ok:true})},availability:async()=>({ok:true}),preflight:async()=>null,call:async(agent,packet)=>{
   calls.push({agent,phase:packet.phase});
-  if(packet.phase==='builder')return {report:'SIMULATED Builder',files:[{path:'value.mjs',content:'export const value=1;'}]};
-  if(packet.phase==='tester')return {report:'SIMULATED Tester',files:[{path:'value.test.mjs',content:'// Independent local fixture'}]};
+  if(packet.phase==='builder')return {report:'SIMULATED Builder',methodEvidence:{mainCheck:'fixture verification',dataBoundary:'Disposable fixture data only.'},files:[{path:'value.mjs',content:'export const value=1;'},{path:'builder.test.mjs',content:'// simulated smoke source'}]};
+  if(packet.phase==='tester')return {report:'SIMULATED Tester',methodEvidence:{testPlan:'Check the requested fixture behavior independently.',failureCheck:'fixture verification'},files:[{path:'value.test.mjs',content:'// Independent local fixture'}]};
   if(agent==='codex-school'){schoolFiles=packet.files;throw {...nativeFailure(exhausted),stopped:true};}
   assert.equal(agent,'codex-personal');assert.deepEqual(packet.files,schoolFiles);assert.equal(packet.testResults.passed,true);
   return {report:'SIMULATED Reviewer',files:[],review:{...packet.reviewBinding,decision:'approved',summary:'SIMULATED independent review',findings:[]}};
- },tests:async()=>({executed:true,passed:true,count:1,failed:0,summary:'SIMULATED evidence'})};
+ },tests:async()=>({executed:true,passed:true,exitCode:0,names:[{name:'fixture verification',passed:true}],count:1,failed:0,summary:'SIMULATED evidence'})};
  const app=createApp(loadConfig({DATABASE_PATH:path.join(root,'main.sqlite'),WORKSPACE_DIR:path.join(root,'projects'),BACKUP_DIR:path.join(root,'backup'),DEEPSEEK_API_KEY:'LOCAL_FAKE',DEEPSEEK_MODEL:'deepseek-flash'}),{studioOptions:{workers},fetchImpl:async()=>{throw Error('No live network allowed');}}),s=app.team.studio;
  t.after(async()=>{await s.close();app.team.messenger.close();app.team.preview.close();app.team.fileActions.close();app.db.close();fs.rmSync(root,{recursive:true,force:true});});
  const project=s.project({name:'SIMULATED credit handoff'});s.roleManager.update(project.id,{version:0,roles:{builder:'deepseek',tester:'nemotron',reviewer:'codex-school'}});

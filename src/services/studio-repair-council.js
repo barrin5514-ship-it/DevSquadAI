@@ -84,19 +84,22 @@ export class StudioRepairCouncil {
   const limit=Math.min(terms.timeoutMs,Math.max(1,Date.parse(job.state.runApproval.expiresAt)-Date.now()));
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(limit)]);
   s.change(job.id,'running',{currentAgent:agent,activePhase:phase},'repair_council_call',agent);
-  let reply,code=null;
+  let reply,code=null,completed=false;
   try{
    reply=await s.workers.call(agent,packet,repo.root,signal,{
     executionId:id,chatId:job.id,usage:s.usage,council:true,...(agent==='deepseek'?{fallbackBudget:s.failover}:{}),
     nativeLimits:{...job.state.runApproval,maxOutputBytes:terms.maxOutputBytes,timeoutMs:limit,...(agent==='deepseek'?{paid:{...job.state.runApproval.paid,maxOutput:terms.maxOutput}}:{})},
     onEvent:update=>s.executions.record(id,update),onFailure:e=>s.executions.failure(id,e)
    });
+   completed=true;
    const value=parseReport(reply);
    s.executions.record(id,{status:'completed',completedAt:now()});
    return {executionId:id,value};
   }catch(error){
    code=error?.code&&/^[a-z_]{1,48}$/.test(error.code)?error.code:'invalid_or_unavailable_reply';
-   const unknown=error?.unknownOutcome===true||error?.stopped===false;
+   const evidence=s.executions.get(id).evidence,
+    dispatched=evidence.status!==undefined||evidence.launchAcknowledged===true||Number.isSafeInteger(evidence.pid)||!!evidence.deepseekResponse||!!evidence.nativeResponse,
+    unknown=!completed&&(error?.unknownOutcome===true||error?.stopped===false||(error?.stopped!==true&&dispatched));
    s.executions.record(id,{status:unknown?'unknown':'failed',endedAt:now(),code,outcome:unknown?'unknown':'terminated'});
    return {executionId:id,code,unknown};
   }finally{
@@ -198,8 +201,8 @@ export class StudioRepairCouncil {
    }
    const fallback=adviceOnly||unknownCall?null:await this.fallbackOffer(job,execution,repo,controller);
    controller.signal.throwIfAborted();
-   this.result(job,round,{diagnoses,absent,synthesis,outcome:adviceOnly||unknownCall?'advice_only':'disagreement',fallback});
-   const alert=unknownCall?'A repair council response could not be confirmed. The findings and checkpoint are saved. No repair or repeat call started.':adviceOnly?job.state.alert:!replied?'The repair council could not obtain usable diagnoses and a response from the required independent workers. Your findings and checkpoint are saved.':!plan?'The squad could not agree on a fix. Your findings and checkpoint are saved.':'The checkpoint changed during repair diagnosis. Review the saved findings before retrying.';
+   const quorum=diagnoses.length>=2&&diagnoses.some(d=>d.agent===terms.reviewer),outcome=adviceOnly||unknownCall?'advice_only':!quorum?'missing_quorum':'disagreement';this.result(job,round,{diagnoses,absent,synthesis,outcome,quorum,fallback});
+   const alert=unknownCall?'A repair council response could not be confirmed. The findings and checkpoint are saved. No repair or repeat call started.':adviceOnly?job.state.alert:!quorum?'Repair council quorum was not reached: fewer than two independent workers supplied usable diagnoses. Routine findings remain available for the normal correction path. Your checkpoint is saved.':!plan?'The squad could not agree on a fix. Your findings and checkpoint are saved.':'The checkpoint changed during repair diagnosis. Review the saved findings before retrying.';
    s.change(job.id,'paused',{currentAgent:null,activePhase:null,alert},'repair_council_paused');
    return false;
   }catch{
@@ -211,7 +214,7 @@ export class StudioRepairCouncil {
 
  result(job,round,value){
   const plan=value.synthesis?.plan,cause=plan&&value.diagnoses.find(d=>plan.supports.includes(d.executionId))?.cause;
-  const summary=value.outcome==='agreed'?'The squad met and agreed on the cause. '+cause+' '+(labels[family(value.builder)]||value.builder)+' will apply this fix: '+plan.plan:value.outcome==='advice_only'?'The squad left advice. A worker outcome is still unknown, so no repair was applied.':value.outcome==='disagreement'?'The squad met but could not agree on a fix it could apply.':'The squad did not apply a repair.';
+  const summary=value.outcome==='agreed'?'The squad met and agreed on the cause. '+cause+' '+(labels[family(value.builder)]||value.builder)+' will apply this fix: '+plan.plan:value.outcome==='advice_only'?'The squad left advice. A worker outcome is still unknown, so no repair was applied.':value.outcome==='missing_quorum'?'The squad did not obtain two usable independent diagnoses. Routine findings remain available for normal correction.':value.outcome==='disagreement'?'The squad met but could not agree on a fix it could apply.':'The squad did not apply a repair.';
   this.s.event(job.id,'repair_council_result',{...round,...value,summary},'system');
  }
 }

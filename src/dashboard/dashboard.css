@@ -356,3 +356,7 @@ body.studio-app{--studio-base:#0c0e17;--studio-panel:#11141f;--studio-line:#2c30
 /* The preview is a real adjustable surface, not a flex spacer. */
 .chat-first .preview-slot{flex:0 0 auto;flex-shrink:0}
 .chat-first:has(.chat-live-activity > [data-live-worker-status]) .live-agent{display:none}
+
+.owner-question{border:1px solid #8a6a35;background:#241d13;border-radius:8px;padding:10px;display:grid;gap:7px}.owner-question h3{margin:0;font-size:13px;color:#f0d7a8}.owner-question textarea{min-height:54px}.owner-question button{width:fit-content}
+
+.plan-progress{border:1px solid #414c68;border-radius:8px;padding:9px;margin-top:8px;background:#151b2a}.plan-progress h3{font-size:12px;margin:0 0 5px;color:#d9c8ff}.plan-progress p{margin:2px 0;font-size:11px}

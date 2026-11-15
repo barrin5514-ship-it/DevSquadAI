@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {ProviderAdapter} from '../src/providers/adapter.js';
-import {deepseekStream} from '../src/providers/deepseek-stream.js';
+import {deepseekStream,deepseekStreamLimits} from '../src/providers/deepseek-stream.js';
 import {createApp} from '../src/app.js';
 import {loadConfig} from '../src/config/index.js';
 
@@ -17,7 +17,9 @@ test('split UTF-8, split lines and keep-alive comments do not become final conte
  assert.equal(s.end().choices[0].message.content,text);
  assert.equal(s.metadata().visibleAnswerBytes,Buffer.byteLength(text));
  assert.equal(s.metadata().rawStreamBytes,payload.length);
- assert.deepEqual(s.metadata().limits,{answer:512000,raw:2000000});
+ assert.deepEqual(s.metadata().limits,deepseekStreamLimits);
+ assert.equal(s.metadata().limits.answer,2000000);assert.equal(s.metadata().limits.raw,32000000);
+ assert.ok(s.metadata().peakPendingBytes<s.metadata().limits.frame);
  assert.ok(!JSON.stringify(s.metadata()).includes('PRIVATE_'));
 });
 for(const finish of ['stop','length','content_filter',null])for(const done of [true,false]){

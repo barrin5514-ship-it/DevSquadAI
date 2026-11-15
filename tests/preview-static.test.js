@@ -40,9 +40,9 @@ test('a completed static project opens index.html through the preview without an
  f.preview.revoke(f.project.id);
  assert.equal(f.preview.status(f.project.id).state, 'authorization_required');
 });
-test('a project without index.html reports a clear static-preview error', async t => {
+test('a project without HTML offers the running-server option', async t => {
  const f = fixture(t), other = f.studio.project({name:'No static entry'});
- await assert.rejects(() => f.preview.authorizeStatic(other.id, hub), /no index\.html/i);
+ assert.equal((await f.preview.authorizeStatic(other.id, hub)).state,'no_static_entry');
 });
 
 test('static preview blocks directory junctions and hard links to files outside the project', async t => {
@@ -73,4 +73,34 @@ test('refresh checks the current static entry and keeps a working static preview
  await f.preview.probe(session);
  assert.equal(f.preview.status(f.project.id).state, 'ready');
  assert.equal((await get(session)).text, 'Recreated static page');
+});
+
+test('a sole nested HTML entry opens with its relative script and refresh keeps the entry', async t => {
+ const f = fixture(t), root = f.studio.root(f.project.id).root;
+ fs.unlinkSync(path.join(root,'index.html'));
+ fs.mkdirSync(path.join(root,'pages'));
+ fs.writeFileSync(path.join(root,'pages/repair-form.html'),'<script src="repair-form.js"></script>');
+ fs.writeFileSync(path.join(root,'pages/repair-form.js'),'globalThis.formLoaded = true;');
+ const value = await f.preview.authorizeStatic(f.project.id,hub);
+ assert.equal(value.entry,'pages/repair-form.html');
+ const session = f.preview.current(f.project.id,value.generation);
+ assert.match((await get(session,'/pages/repair-form.html')).text,/repair-form.js/);
+ assert.match((await get(session,'/pages/repair-form.js')).text,/formLoaded/);
+ await f.preview.probe(session);
+ assert.equal(f.preview.status(f.project.id).state,'ready');
+});
+
+test('multiple entries require selection, and an explicit entry takes precedence over index', async t => {
+ const f = fixture(t), root = f.studio.root(f.project.id).root;
+ fs.renameSync(path.join(root,'index.html'),path.join(root,'first.html'));
+ fs.writeFileSync(path.join(root,'second.html'),'<title>Second</title>');
+ const choices = await f.preview.authorizeStatic(f.project.id,hub);
+ assert.equal(choices.state,'entry_selection_required');
+ assert.deepEqual(choices.entries,['first.html','second.html']);
+ await assert.rejects(()=>f.preview.authorizeStatic(f.project.id,hub,'../outside.html'),e=>e.status===403);
+ const selected = await f.preview.authorizeStatic(f.project.id,hub,'second.html');
+ assert.equal(selected.entry,'second.html');
+ fs.writeFileSync(path.join(root,'index.html'),'<title>Index</title>');
+ fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({devSquad:{previewEntry:'first.html'}}));
+ assert.equal((await f.preview.authorizeStatic(f.project.id,hub)).entry,'first.html');
 });

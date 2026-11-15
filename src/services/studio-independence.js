@@ -44,6 +44,7 @@ export function hasIndependentTests(studio, job, repo, {verifyDependencies=false
       workerFamily(p.tester) === workerFamily(job.state.roles.reviewer)) return false;
   const execution=studio.executions.list(job.id).find(e=>e.id===p.executionId);
   if (!execution || execution.agent!==p.tester || execution.phase!=='tester' || execution.status!=='completed') return false;
+  if(job.state.methodEvidence&&t.methodEvidenceHash!==hashText(JSON.stringify(job.state.methodEvidence)))return false;
   const command=job.state.runApproval?.testCommand;
   if(command!==undefined&&studio.projectTestCommand(job.project_id)!==command)return false;
   if(command){

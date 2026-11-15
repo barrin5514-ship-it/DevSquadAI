@@ -20,9 +20,9 @@ test('Claude Reviewer uses a bounded final JSON response instead of overflowing 
  assert.equal(args[args.indexOf('--output-format')+1],'json');assert.ok(!args.includes('--include-partial-messages'));assert.ok(!args.includes('--verbose'));
 });
 
-test('unknown Reviewer outcome resumes only Reviewer using saved tested files; retry replay never recalls Builder or Tester',async t=>{
- const f=await workflowFixture(t),original=f.s.workers.call;let reviews=0;
- f.s.workers.call=async(agent,packet,...rest)=>{if(packet.phase==='reviewer'&&reviews++===0){f.calls.push({agent,phase:packet.phase});f.packets.push(packet);throw {code:'output_limit',stopped:false,writeAccessEnded:true,diagnostics:{reason:'output_limit',stdoutBytes:65720,stderrBytes:0,truncated:true}};}return original(agent,packet,...rest);};
+test('a verified-terminated Reviewer failure resumes only Reviewer using saved tested files; replay never recalls Builder or Tester',async t=>{
+ const f=await workflowFixture(t,{fallback:false}),original=f.s.workers.call;let reviews=0;
+ f.s.workers.call=async(agent,packet,...rest)=>{if(packet.phase==='reviewer'&&reviews++===0){f.calls.push({agent,phase:packet.phase});f.packets.push(packet);throw {code:'output_limit',stopped:true,writeAccessEnded:true,diagnostics:{reason:'output_limit',stdoutBytes:65720,stderrBytes:0,truncated:true}};}return original(agent,packet,...rest);};
  const paused=await f.run();assert.equal(paused.status,'paused');assert.equal(paused.state.failure.code,'output_limit');assert.equal(paused.resume.phase,'reviewer');assert.equal(paused.resume.available,true);assert.equal(f.calls.length,3);assert.equal(paused.state.tests.count,2);
  const checkpoint=f.s.root(f.project.id).fingerprint(),tests=JSON.stringify(paused.state.tests),request={requestId:crypto.randomUUID(),expectedVersion:paused.version,mode:'resume'},route='/studio/chats/'+f.chat.id+'/retry';
  assert.equal((await f.post(route,request)).status,202);await f.s.wait(f.chat.id);const done=f.s.detail(f.chat.id);
@@ -42,27 +42,37 @@ test('Reviewer final JSON still obeys the original byte cap and unverified termi
 });
 
 for(const outcome of ['findings','usage_limit'])test('Reviewer-only stage retry pauses on '+outcome+' without corrections or role swaps',async t=>{
- const f=await workflowFixture(t),original=f.s.workers.call;let review=0;
+ const f=await workflowFixture(t,{fallback:false}),original=f.s.workers.call;let review=0;
  f.s.workers.call=async(agent,p,...rest)=>{
   if(p.phase==='reviewer'){
    f.calls.push({agent,phase:p.phase});f.packets.push(p);
-   if(review++===0)throw {code:'output_limit',stopped:false,writeAccessEnded:true};
+   if(review++===0)throw {code:'output_limit',stopped:true,writeAccessEnded:true};
    if(outcome==='usage_limit')throw {code:'usage_limit',stopped:true};
    return {report:'SIMULATED findings',files:[],review:{...p.reviewBinding,decision:'changes_requested',summary:'One recorded concern.',findings:['SIMULATED specific correction needed.']}};
   }
   if(f.calls.some(c=>c.phase==='reviewer')){f.calls.push({agent,phase:p.phase});throw {code:'incomplete',stopped:true};}
   return original(agent,p,...rest);
  };
- const paused=await f.run(),roles=JSON.stringify(paused.state.roles);
- assert.equal((await f.post('/studio/chats/'+f.chat.id+'/retry',{requestId:crypto.randomUUID(),expectedVersion:paused.version,mode:'resume'})).status,202);await f.s.wait(f.chat.id);
+ const paused=await f.run(),roles=JSON.stringify(paused.state.roles),beforeRetry=f.s.get(f.chat.id);
+ f.s.failover.configure(f.chat.id,{version:beforeRetry.version,approvedBy:'owner',enabled:true,allowedWorkers:['codex-personal','deepseek','nemotron','claude-code']});
+ assert.equal((await f.post('/studio/chats/'+f.chat.id+'/retry',{requestId:crypto.randomUUID(),expectedVersion:f.s.get(f.chat.id).version,mode:'resume'})).status,202);await f.s.wait(f.chat.id);
  const done=f.s.detail(f.chat.id);assert.equal(done.status,'paused');assert.equal(done.state.runApproval.reviewOnly,true);assert.equal(done.state.runApproval.maxCalls,1);
  assert.equal(JSON.stringify(done.state.roles),roles);assert.deepEqual(f.calls.map(c=>c.phase),['builder','tester','reviewer','reviewer']);assert.equal(f.providerBodies.length,1);
  if(outcome==='findings')assert.equal(done.state.review.decision,'changes_requested');else assert.equal(done.state.failure.fallbackDecision.reason,'bounded_run_disallows_fallback');
 });
 
-test('changed implementation blocks unknown Reviewer continuation instead of reusing stale test evidence',async t=>{
- const f=await workflowFixture(t),original=f.s.workers.call;
+test('an unknown Reviewer outcome is refused and preserves the tested checkpoint',async t=>{
+ const f=await workflowFixture(t,{fallback:false}),original=f.s.workers.call;
  f.s.workers.call=async(agent,p,...rest)=>{if(p.phase==='reviewer'){f.calls.push({agent,phase:p.phase});throw {code:'output_limit',stopped:false,writeAccessEnded:true};}return original(agent,p,...rest);};
+ const paused=await f.run(),tests=JSON.stringify(paused.state.tests),checkpoint=f.s.root(f.project.id).fingerprint();
+ assert.equal(paused.status,'paused');assert.equal(paused.resume.available,false);assert.match(paused.resume.reason,/outcome is unknown/i);
+ const result=await f.post('/studio/chats/'+f.chat.id+'/retry',{requestId:crypto.randomUUID(),expectedVersion:paused.version,mode:'resume'});
+ assert.equal(result.status,409);assert.equal(f.calls.length,3);assert.equal(f.providerBodies.length,1);
+ assert.equal(f.s.root(f.project.id).fingerprint(),checkpoint);assert.equal(JSON.stringify(f.s.detail(f.chat.id).state.tests),tests);
+});
+test('changed implementation blocks Reviewer continuation instead of reusing stale test evidence',async t=>{
+ const f=await workflowFixture(t,{fallback:false}),original=f.s.workers.call;
+ f.s.workers.call=async(agent,p,...rest)=>{if(p.phase==='reviewer'){f.calls.push({agent,phase:p.phase});throw {code:'output_limit',stopped:true,writeAccessEnded:true};}return original(agent,p,...rest);};
  const paused=await f.run();fs.appendFileSync(f.s.root(f.project.id).resolve('app.mjs'),'\n// Changed after testing');
  const result=await f.post('/studio/chats/'+f.chat.id+'/retry',{requestId:crypto.randomUUID(),expectedVersion:paused.version,mode:'resume'});
  assert.equal(result.status,409);assert.equal(f.calls.length,3);assert.equal(f.providerBodies.length,1);assert.equal(f.s.get(f.chat.id).request_id,paused.request_id);

@@ -6,6 +6,7 @@ import {randomBytes,createHash} from 'node:crypto';
 import {ApiError} from '../middleware/errors.js';
 
 const fail=(message,status=400)=>{throw new ApiError(status,message);};
+const entryPath=entry=>'/'+entry.split('/').map(encodeURIComponent).join('/');
 const loopback=ip=>ip==='127.0.0.1'||ip==='::1';
 const reserved=new Set([2375,2376,5432,6379,9222,9229,15672,27017]);
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8'};
@@ -24,7 +25,7 @@ export function previewPath(value){
 }
 export class WorkspacePreview {
  constructor(studio,{resolve=lookup,leaseMs=3600000}={}){this.studio=studio;this.resolve=resolve;this.leaseMs=leaseMs;this.sessions=new Map();this.pending=new Set();this.closed=false;}
- status(id){this.studio.team.store.project(id);const s=this.sessions.get(id);return s?{projectId:id,url:s.url?s.url.origin:s.origin,generation:s.generation,state:Date.now()>=s.expires?'authorization_required':s.state,message:Date.now()>=s.expires?'Authorization expired. Authorize this preview again.':s.message,expires:s.expires,frame:`/api/console/studio/projects/${id}/preview/frame?generation=${s.generation}`,external:`/api/console/studio/projects/${id}/preview/external?generation=${s.generation}`}:{projectId:id,state:'authorization_required',message:'Open a static index.html or authorize the exact local URL of a running application server.'};}
+ status(id){this.studio.team.store.project(id);const s=this.sessions.get(id);return s?{projectId:id,url:s.url?.origin||null,entry:s.entry||null,generation:s.generation,state:Date.now()>=s.expires?'authorization_required':s.state,message:Date.now()>=s.expires?'Authorization expired. Authorize this preview again.':s.message,expires:s.expires,frame:`/api/console/studio/projects/${id}/preview/frame?generation=${s.generation}`,external:`/api/console/studio/projects/${id}/preview/external?generation=${s.generation}`}:{projectId:id,state:'authorization_required',message:'Open a project HTML file or authorize the exact local URL of a running application server.'};}
  current(id,generation){this.studio.team.store.project(id);const s=this.sessions.get(id);if(!s||s.generation!==generation||Date.now()>=s.expires)fail('Preview authorization expired or belongs to another project.',403);return s;}
  async addresses(url){const records=await this.resolve(url.hostname.replace(/^\[|\]$/g,''),{all:true});if(!records.length||records.some(r=>!loopback(r.address)))fail('The application hostname must resolve only to loopback.',403);return records;}
  async authorize(id,value,hub){if(this.closed)fail('Preview service is closed.',409);if(this.pending.has(id))fail('A preview authorization is already in progress for this project.',409);this.pending.add(id);try{return await this.authorizeServer(id,value,hub);}finally{this.pending.delete(id);}}
@@ -34,8 +35,55 @@ export class WorkspacePreview {
   await new Promise((ok,no)=>{s.server.once('error',no);s.server.listen(0,'127.0.0.1',ok);});s.server.unref();if(this.closed){s.server.close();fail('Preview service is closed.',409);}s.origin=`http://${host}:${s.server.address().port}`;this.sessions.set(id,s);
   await this.probe(s);return this.status(id);
  }
- async authorizeStatic(id,hub){this.studio.team.store.project(id);if(this.closed)fail('Preview service is closed.',409);if(this.pending.has(id))fail('A preview authorization is already in progress for this project.',409);const project=this.studio.root(id);try{this.staticFile(project,'index.html');}catch(e){if(e.status===404)fail('This project has no index.html to preview. Enter the URL of its running application server instead.');throw e;}this.pending.add(id);try{this.revoke(id,true);const s={staticProject:project,hub,generation:randomBytes(16).toString('hex'),expires:Date.now()+this.leaseMs,state:'ready',message:'Static build preview is ready.'};s.server=http.createServer({requestTimeout:5000,headersTimeout:5000},(req,res)=>this.serveStatic(s,req,res));s.server.setTimeout(5000,socket=>socket.destroy());s.server.on('upgrade',(_req,socket)=>socket.destroy());await new Promise((ok,no)=>{s.server.once('error',no);s.server.listen(0,'127.0.0.1',ok);});s.server.unref();if(this.closed){s.server.close();fail('Preview service is closed.',409);}s.origin=`http://127.0.0.1:${s.server.address().port}`;this.sessions.set(id,s);return this.status(id);}finally{this.pending.delete(id);}}
- serveStatic(s,req,res){const done=(status,text,headers={})=>{if(res.headersSent)return;res.writeHead(status,{'content-type':'text/plain; charset=utf-8','content-security-policy':"default-src 'none'; frame-ancestors "+s.hub,'cache-control':'no-store','x-content-type-options':'nosniff',...headers});res.end(req.method==='HEAD'?undefined:text);};try{if(Date.now()>=s.expires)fail('Preview authorization expired.',403);if(req.headers.host!==new URL(s.origin).host)fail('Unrecognized preview host.',403);if(!['GET','HEAD'].includes(req.method))fail('Only reading static preview files is supported.',405);const target=previewPath(req.url);let relative;try{relative=decodeURIComponent(target.split('?')[0]);}catch{fail('Invalid preview path.',403);}if(!relative.startsWith('/'))fail('Invalid preview path.',403);relative=relative.slice(1)||'index.html';if(relative.endsWith('/'))relative+='index.html';if(/(?:^|\/)(?:AGENTS(?:\.override)?\.md|\.[^/]+|references)(?:\/|$)/i.test(relative))fail('That file is not part of the preview.',403);const body=this.staticFile(s.staticProject,relative),type=types[path.extname(relative).toLowerCase()]||'application/octet-stream',policy=`default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${s.hub}`;done(200,body,{'content-type':type,'content-security-policy':policy});}catch(e){done(e.status||403,this.clean(e.message));}}
+ staticEntry(project,entry){
+  if(typeof entry!=='string'||!entry.toLowerCase().endsWith('.html'))fail('Choose a project HTML file.',403);
+  previewPath(entryPath(entry));
+  if(/(?:^|\/)references(?:\/|$)/i.test(entry))fail('That file is not part of the preview.',403);
+  this.staticFile(project,entry);
+  return entry;
+ }
+ selectStaticEntry(id,project,selected){
+  if(selected!==undefined)return this.staticEntry(project,selected);
+  let configured;
+  try{configured=JSON.parse(this.staticFile(project,'package.json').toString()).devSquad?.previewEntry;}
+  catch(error){if(error.status!==404&&!(error instanceof SyntaxError))throw error;}
+  if(configured!==undefined)return this.staticEntry(project,configured);
+  try{return this.staticEntry(project,'index.html');}
+  catch(error){if(error.status!==404)throw error;}
+  const entries=[];
+  for(const file of project.list()){
+   if(!file.toLowerCase().endsWith('.html'))continue;
+   try{entries.push(this.staticEntry(project,file));}
+   catch(error){if(![403,404,413].includes(error.status))throw error;}
+  }
+  if(entries.length===1)return entries[0];
+  return entries.length
+   ?{projectId:id,state:'entry_selection_required',entries,message:'Choose an HTML file to preview.'}
+   :{projectId:id,state:'no_static_entry',message:'No eligible HTML file was found. Enter the URL of a running application server.'};
+ }
+ async authorizeStatic(id,hub,selected){
+  this.studio.team.store.project(id);
+  if(this.closed)fail('Preview service is closed.',409);
+  if(this.pending.has(id))fail('A preview authorization is already in progress for this project.',409);
+  const project=this.studio.root(id),entry=this.selectStaticEntry(id,project,selected);
+  if(typeof entry!=='string')return entry;
+  this.pending.add(id);
+  try{
+   this.revoke(id,true);
+   const s={staticProject:project,entry,entryPath:entryPath(entry),hub,generation:randomBytes(16).toString('hex'),
+    expires:Date.now()+this.leaseMs,state:'ready',message:'Static build preview is ready.'};
+   s.server=http.createServer({requestTimeout:5000,headersTimeout:5000},(req,res)=>this.serveStatic(s,req,res));
+   s.server.setTimeout(5000,socket=>socket.destroy());
+   s.server.on('upgrade',(_req,socket)=>socket.destroy());
+   await new Promise((ok,no)=>{s.server.once('error',no);s.server.listen(0,'127.0.0.1',ok);});
+   s.server.unref();
+   if(this.closed){s.server.close();fail('Preview service is closed.',409);}
+   s.origin='http://127.0.0.1:'+s.server.address().port;
+   this.sessions.set(id,s);
+   return this.status(id);
+  }finally{this.pending.delete(id);}
+ }
+ serveStatic(s,req,res){const done=(status,text,headers={})=>{if(res.headersSent)return;res.writeHead(status,{'content-type':'text/plain; charset=utf-8','content-security-policy':"default-src 'none'; frame-ancestors "+s.hub,'cache-control':'no-store','x-content-type-options':'nosniff',...headers});res.end(req.method==='HEAD'?undefined:text);};try{if(Date.now()>=s.expires)fail('Preview authorization expired.',403);if(req.headers.host!==new URL(s.origin).host)fail('Unrecognized preview host.',403);if(!['GET','HEAD'].includes(req.method))fail('Only reading static preview files is supported.',405);const target=previewPath(req.url);let relative;try{relative=decodeURIComponent(target.split('?')[0]);}catch{fail('Invalid preview path.',403);}if(!relative.startsWith('/'))fail('Invalid preview path.',403);if(relative==='/'&&s.entryPath!=='/index.html')return done(302,'',{'location':s.entryPath});relative=relative.slice(1)||'index.html';if(relative.endsWith('/'))relative+='index.html';if(/(?:^|\/)(?:AGENTS(?:\.override)?\.md|\.[^/]+|references)(?:\/|$)/i.test(relative))fail('That file is not part of the preview.',403);const body=this.staticFile(s.staticProject,relative),type=types[path.extname(relative).toLowerCase()]||'application/octet-stream',policy=`default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors ${s.hub}`;done(200,body,{'content-type':type,'content-security-policy':policy});}catch(e){done(e.status||403,this.clean(e.message));}}
  staticFile(project,relative){
   let fd;
   try{
@@ -69,7 +117,7 @@ export class WorkspacePreview {
   });
  }
  framing(r){return !!r.headers['x-frame-options']||String(r.headers['content-security-policy']||'').split(';').some(v=>/^\s*frame-ancestors\s/i.test(v)&&!v.includes('*'));}
- async probe(s){if(s.staticProject){try{this.staticFile(s.staticProject,'index.html');s.state='ready';s.message='Static build preview is ready.';}catch(e){s.state='unavailable';s.message=this.clean(e.message);}return;}try{let target='/';for(let n=0;n<4;n++){const r=await this.request(s,target);if([301,302,303,307,308].includes(r.status)){const next=new URL(r.headers.location,s.url.origin+target);if(next.origin!==s.url.origin)fail('Application redirects outside its authorized origin.',403);target=previewPath(next.pathname+next.search);continue;}s.state=this.framing(r)?'embedding_blocked':r.status>=400?'unavailable':'server_running';s.message=s.state==='embedding_blocked'?'The application restricts embedding. Its security headers are preserved. Use Open externally.':r.status>=400?`Application returned HTTP ${r.status}.`:'Server is running. The preview is loading.';return;}fail('Too many application redirects.');}catch(e){s.state=e.message.includes('Server not started')?'server_not_started':'unavailable';s.message=this.clean(e.message);}}
+ async probe(s){if(s.staticProject){try{this.staticEntry(s.staticProject,s.entry);s.state='ready';s.message='Static build preview is ready.';}catch(e){s.state='unavailable';s.message=this.clean(e.message);}return;}try{let target='/';for(let n=0;n<4;n++){const r=await this.request(s,target);if([301,302,303,307,308].includes(r.status)){const next=new URL(r.headers.location,s.url.origin+target);if(next.origin!==s.url.origin)fail('Application redirects outside its authorized origin.',403);target=previewPath(next.pathname+next.search);continue;}s.state=this.framing(r)?'embedding_blocked':r.status>=400?'unavailable':'server_running';s.message=s.state==='embedding_blocked'?'The application restricts embedding. Its security headers are preserved. Use Open externally.':r.status>=400?`Application returned HTTP ${r.status}.`:'Server is running. The preview is loading.';return;}fail('Too many application redirects.');}catch(e){s.state=e.message.includes('Server not started')?'server_not_started':'unavailable';s.message=this.clean(e.message);}}
  clean(value){let text=String(value);const secrets=this.studio.team.coordinator.configuredSecrets();for(const secret of secrets)if(secret)text=text.split(secret).join('[private value removed]');return text.slice(0,16000);}
  async proxy(s,req,res){try{
   if(Date.now()>=s.expires)fail('Preview authorization expired.',403);
@@ -93,6 +141,6 @@ export class WorkspacePreview {
   res.writeHead(r.status);res.end(req.method==='HEAD'?undefined:r.body);
  }catch(e){s.state='unavailable';s.message=this.clean(e.message);if(!res.headersSent)res.writeHead(e.status||403,{'content-type':'text/plain','content-security-policy':"default-src 'none'; frame-ancestors "+s.hub,'cache-control':'no-store'});res.end(this.clean(e.message));}}
  frame(id,generation,res){const s=this.current(id,generation);const script=`document.querySelector('iframe').addEventListener('load',()=>parent.postMessage({type:'workspace-preview-loaded',projectId:${JSON.stringify(id)},generation:${JSON.stringify(generation)}},${JSON.stringify(s.hub)}));`;
-  const hash=createHash('sha256').update(script).digest('base64');res.set('Content-Security-Policy',`default-src 'none'; frame-src ${s.origin}; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; frame-ancestors 'self'`).type('html').send(`<html><head><meta name="referrer" content="origin"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;background:#fff}</style></head><body><iframe title="Authorized project application" sandbox="allow-scripts allow-forms allow-same-origin" src="${s.origin}/"></iframe><script>${script}</script></body></html>`);
+  const hash=createHash('sha256').update(script).digest('base64');res.set('Content-Security-Policy',`default-src 'none'; frame-src ${s.origin}; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; frame-ancestors 'self'`).type('html').send(`<html><head><meta name="referrer" content="origin"><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;background:#fff}</style></head><body><iframe title="Authorized project application" sandbox="allow-scripts allow-forms allow-same-origin" src="${s.origin}${s.entryPath||'/'}"></iframe><script>${script}</script></body></html>`);
  }
 }

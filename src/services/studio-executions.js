@@ -23,7 +23,9 @@ export class StudioExecutions {
  record(id,update){const r=this.get(id);const content=cleanOutput(this.studio.team,update);this.db.prepare('UPDATE studio_executions SET status=?,evidence=?,updated_at=? WHERE id=?').run(update.status||r.status,JSON.stringify({...r.evidence,...content}),now(),id);if(!isWorkerHeartbeat(content))this.studio.event(r.chat_id,'worker_lifecycle',{...content,executionId:id},r.agent);}
  failure(id,{visibleText,validation,...references}){
   const r=this.get(id),prior=r.evidence.failureEvidence||{};
-  const evidence={...prior,...cleanOutput(this.studio.team,references),...(validation?{validation}:{}),...(visibleText!==undefined?{reply:safeFailedReply(this.studio.team,visibleText)}:{})};
+  const cleaned=cleanOutput(this.studio.team,references);
+  const preLaunch=cleaned.code==='native_configuration'&&cleaned.unknown!==true;
+  const evidence={...prior,...cleaned,...(preLaunch?{preLaunch:true,workerLaunched:false,launchAcknowledged:false}:{ } ),...(validation?{validation}:{}),...(visibleText!==undefined?{reply:safeFailedReply(this.studio.team,visibleText)}:{})};
   // Keep the reply on its execution, outside lifecycle and webhook events.
   this.db.prepare('UPDATE studio_executions SET evidence=?,updated_at=? WHERE id=?').run(JSON.stringify({...r.evidence,failureEvidence:evidence}),now(),id);
   return evidence;
@@ -37,5 +39,14 @@ export class StudioExecutions {
   if(!r.evidence.closeObserved||r.evidence.terminationRequested&&!r.evidence.treeKillConfirmed)throw new ApiError(409,'Process-tree termination was not confirmed. Lock retained.');
   const repo=this.studio.root(j.project_id);if(hash(repo.root)!==r.root_hash||repo.fingerprint()!==r.checkpoint_hash)throw new ApiError(409,'Project files changed since this execution. Inspect them before recovery.');
   return transaction(this.db,()=>{const current=this.studio.get(chat);if(current.version!==version||current.request_id!==r.request_id)throw new ApiError(409,'Execution changed during reconciliation.');const lock=this.db.prepare('SELECT * FROM studio_locks WHERE chat_id=?').get(chat);if(!lock||lock.root!==repo.root&&lock.root!==fs.realpathSync.native(repo.root))throw new ApiError(409,'Lock ownership changed.');this.record(r.id,{status:'reconciled',reconciledAt:now()});this.studio.releaseWrite(chat,{executionId:r.id,reason:'worker_reconciled',checkpointHash:r.checkpoint_hash});return this.studio.change(chat,'paused',{alert:'Worker termination reconciled. Saved work is preserved; resume the pending step explicitly.'},'worker_reconciled',r.agent);});
+ }
+ reconcilePreLaunch(chat,{executionId,version}){
+  const j=this.studio.get(chat),r=this.get(executionId);
+  if(r.chat_id!==chat||r.request_id!==j.request_id||j.version!==version||!['paused','stopped'].includes(j.status)||this.studio.active.has(chat)||j.state.activeExecutionId!==r.id||j.state.writeAccess?.status!=='held')throw new ApiError(409,'Execution scope changed or work is still active.');
+  if(r.evidence.remoteOutcomeUnknown||r.evidence.preLaunch!==true||r.evidence.workerLaunched!==false||r.evidence.launchAcknowledged!==false)throw new ApiError(409,'Positive pre-launch evidence is missing. Lock retained.');
+  const repo=this.studio.root(j.project_id),lock=this.db.prepare('SELECT * FROM studio_locks WHERE chat_id=?').get(chat);
+  if(!lock||lock.root!==repo.root&&lock.root!==fs.realpathSync.native(repo.root))throw new ApiError(409,'Lock ownership changed or is missing. Lock retained.');
+  if(hash(repo.root)!==r.root_hash||repo.fingerprint()!==r.checkpoint_hash)throw new ApiError(409,'Project files changed since this execution. Inspect them before recovery.');
+  return transaction(this.db,()=>{const current=this.studio.get(chat);if(current.version!==version||current.state.activeExecutionId!==r.id)throw new ApiError(409,'Execution changed during reconciliation.');this.record(r.id,{status:'reconciled',reconciledAt:now(),preLaunchReconciled:true});this.studio.releaseWrite(chat,{executionId:r.id,reason:'prelaunch_worker_not_started',checkpointHash:r.checkpoint_hash});return this.studio.change(chat,'paused',{alert:'Pre-launch worker failure reconciled. Saved work is preserved; resume the pending step explicitly.'},'worker_reconciled',r.agent);});
  }
 }
