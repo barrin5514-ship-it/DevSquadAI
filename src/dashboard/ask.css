@@ -17,6 +17,8 @@ aside small,.hint{color:var(--muted);font-size:12px}
 #chats li{display:flex;gap:2px}
 #chats button{background:none;border-color:transparent;padding:7px 9px}
 #chats button:first-child{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chats button:first-child span{display:block;overflow:hidden;text-overflow:ellipsis}
+#chats .chat-last{font-size:12px;opacity:.7}
 #chats button[aria-current=true]{background:var(--card)}
 main{display:flex;flex-direction:column;min-width:0;min-height:0;padding:0 24px 12px}
 header{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--border)}
@@ -55,7 +57,7 @@ a{color:#c8a4ff}
 @media(max-width:760px){
  body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
  aside{border-right:0;border-bottom:1px solid var(--border);padding:10px 14px;gap:8px}
- #chats{max-height:90px}
+ #chats{max-height:136px}
  aside small,.brand{display:none}
  main{padding:0 14px 10px}
  header{flex-wrap:wrap;gap:8px 14px}

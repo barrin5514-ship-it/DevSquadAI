@@ -281,6 +281,13 @@ test('finished work offers a look, a change and keeping it, and only Keep it acc
  await f.button('Ask for a change').onclick();assert.equal(f.calls.length,0);
  await f.button('Keep it').onclick();assert.deepEqual(f.calls.map(c=>c.route),['/studio/chats/c/accept']);
 });
+test('files changed after approval offer a check instead of a Keep it that would be refused',async()=>{
+ const events=run(['message',{text:'Build it'}],began('builder'),saved,began('tester'),passed,began('reviewer'),approved,['ready_for_owner']);
+ const f=fixture({status:'awaiting_owner',events,detailPatch:{version:7,handEdits:{complete:true,files:[{path:'sw.js',change:'modified'},{path:'new.js',change:'added'}]}}});
+ assert.equal(f.button('Keep it'),undefined);assert.match(f.main.textContent,/2 files changed/);assert.match(f.main.textContent,/sw\.js/);assert.match(f.main.textContent,/not rebuilt/);assert.equal(f.calls.length,0);
+ await f.button('Check my changes').onclick();
+ assert.equal(f.calls.length,1);assert.equal(f.calls[0].route,'/studio/chats/c/retry');assert.equal(f.calls[0].body.mode,'check');assert.equal(f.calls[0].body.expectedVersion,7);
+});
 test('finished work without a page offers its files instead',()=>{
  const f=fixture({status:'awaiting_owner',events:run(['message',{text:'x'}],began('builder'),['files_saved',{files:[{path:'add.mjs'}]},'deepseek'],['ready_for_owner'])});
  assert.equal(f.button('See my page'),undefined);assert.ok(f.button('See the files'));

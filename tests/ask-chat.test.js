@@ -32,7 +32,7 @@ const hello={model:'my-ai-fast',messages:[{role:'user',content:'Hello'}]};
 test('Ask page, assets and the sidebar entry are served',async t=>{
  const f=await fixture(t),page=await fetch(f.base+'/ask');
  assert.equal(page.status,200);assert.match(page.headers.get('content-security-policy'),/default-src 'self'/);assert.match(await page.text(),/href="\/team">Build/);
- for(const asset of ['/ask.js','/ask-plan.js','/ask.css'])assert.equal((await fetch(f.base+asset)).status,200);
+ for(const asset of ['/ask.js','/ask-plan.js','/ask-chats.js','/ask.css'])assert.equal((await fetch(f.base+asset)).status,200);
  assert.match(await(await fetch(f.base+'/team')).text(),/action="\/ask"/);
 });
 test('status offers only the two local models, fast one first',async t=>{

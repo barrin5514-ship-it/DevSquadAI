@@ -35,7 +35,7 @@ test('a chat becomes a written plan, and writing it starts nothing',async t=>{
  const f=await fixture(t),r=await f.post('/api/ask/plan',{model:'my-ai-fast',messages:chat});
  assert.equal(r.status,200);
  assert.deepEqual(r.data,{...drafted,must:['Flat fix costs $25','No payments']});
- const [sent]=f.asked;assert.deepEqual(sent.messages.slice(0,3),chat);assert.match(sent.messages.at(-1).content,/latest version/);assert.ok(sent.format.required.includes('questions'));
+ const [sent]=f.asked;assert.equal(sent.messages[0].role,'system');assert.deepEqual(sent.messages.slice(1,4),chat);assert.ok(sent.options.repeat_penalty>1,'a short chat must not send the model in circles');for(const list of ['must','questions','tests'])assert.ok(sent.format.properties[list].maxItems>0,list);assert.match(sent.messages.at(-1).content,/latest version/);assert.ok(sent.format.required.includes('questions'));
  assert.equal(f.projects().length,0);assert.equal(f.worked.length,0);
 });
 test('a check with an amount the person never gave is left out, because the model can get the math wrong',async t=>{

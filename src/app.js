@@ -48,6 +48,7 @@ export function createApp(config, options = {}) {
     app.get('/ask.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask.js',import.meta.url))));
     app.get('/microphone.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/microphone.js',import.meta.url))));
     app.get('/attachments.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/attachments.js',import.meta.url))));
+    app.get('/ask-chats.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask-chats.js',import.meta.url))));
     app.get('/ask-plan.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask-plan.js',import.meta.url))));
     app.get('/picture-editor.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/picture-editor.js',import.meta.url))));
     app.get('/ask.css',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask.css',import.meta.url))));

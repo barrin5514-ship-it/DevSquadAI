@@ -32,4 +32,11 @@ const yours={
   'Do not ask for changes over taste. Do not approve while a required check is missing.', // checked: verificationGaps
  ],
 };
+// Real use starts with an older version already on the device, which a test
+// that opens everything fresh never sees. Only sent when it applies.
+const onDevice=/\bserviceWorker\s*\.\s*register\b|\bcaches\s*\.\s*open\b|\blocalStorage\b|\bindexedDB\b/;
+export function returningVisitors(files){
+ const found=files.filter(f=>/\.(?:[cm]?js|jsx|tsx?|html?)$/i.test(f.path)&&!/\.test\.[cm]?[jt]sx?$/i.test(f.path)&&onDevice.test(f.content)).map(f=>f.path).sort();
+ return found.length?{files:found.slice(0,10),check:'These files keep something on the device. People who already used an older version must get the new one and keep their data. Check at least one case that starts from an old saved copy or old saved data, then changes the app, and proves that the person sees the new version, keeps their data and can still use whatever is meant to work offline.'}:null;
+}
 export const rulesFor=phase=>({everyone:[...everyone],yours:[...(yours[phase]||[])]});

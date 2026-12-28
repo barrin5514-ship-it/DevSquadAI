@@ -75,15 +75,15 @@
  }
  function drawChats(){
   $('chats').replaceChildren(...load().map(item=>{
-   const row=el('li'),open=el('button','',item.title),remove=el('button','','×');open.type=remove.type='button';
-   open.title=item.title;open.setAttribute('aria-current',String(item.id===chat?.id));open.onclick=()=>openChat(item.id);
+   const row=el('li'),open=el('button'),note=chatNote(item),remove=el('button','','×');open.type=remove.type='button';
+   open.append(el('span','chat-name',item.title));if(note)open.append(el('span','chat-last',note));open.title=item.title+(note?'\n'+note:'');open.setAttribute('aria-current',String(item.id===chat?.id));open.onclick=()=>openChat(item.id);
    remove.setAttribute('aria-label','Delete '+item.title);remove.disabled=running?.chat.id===item.id;
    remove.onclick=()=>{if(!confirm('Delete "'+item.title+'"? This cannot be undone.'))return;store(load().filter(c=>c.id!==item.id));files.forget(item.messages.flatMap(m=>m.files?.key||[]));if(chat?.id===item.id)chat=null;draw();};
    row.append(open,remove);return row;
   }));
  }
  function controls(){$('send').hidden=!!running;$('stop').hidden=!running;$('send').disabled=!ready()||!files.ready();$('attach').hidden=$('attach-folder').hidden=drawing();$('attach').disabled=$('attach-folder').disabled=!!running;$('tray').hidden=drawing()||!files.count();$('model').disabled=$('web').disabled=$('picture').disabled=$('shape').disabled=!!running;$('picture-choice').hidden=!canDraw||editing();$('web').parentElement.hidden=editing();$('shape-choice').hidden=!drawing()||editing();$('edit-picture').hidden=!canEdit||editing();$('edit-picture').disabled=!!running;$('messages').hidden=(editing()||plan.active())&&!running;$('plan').hidden=!plan.active()||!!running;$('composer').hidden=document.querySelector('.hint').hidden=plan.active()&&!running;$('to-project').hidden=!!running||editing()||plan.active()||!models.length;$('open-project').hidden=!chat?.project;if(chat?.project)$('open-project').href='/team#project/'+chat.project.projectId+'/chat/'+chat.project.chatId;$('editor').hidden=!editing()||!!running;}
- const plan=window.devSquadPlan,files=window.devSquadFiles,editor=window.devSquadEditor,editing=()=>editor.active();
+ const {chatNote,sameName}=window.devSquadChats,plan=window.devSquadPlan,files=window.devSquadFiles,editor=window.devSquadEditor,editing=()=>editor.active();
  async function editPicture(read){if(running)return;showError('');try{await editor.open(await read());$('input').focus();if(canSwap){const {data}=await(await request('/api/ask/characters')).json();if(editing())editor.choices(data.characters);}}catch(error){showError(error instanceof TypeError?'Lost the connection to Dev Squad.':error.message);}}
  const drawing=()=>editing()||canDraw&&$('picture').checked,ready=()=>drawing()||!!models.length;
  function reach(){$('input').placeholder=editing()?editor.character()?'Describe how they look or stand, like “standing, smiling”…':'Describe what should be in the painted part…':drawing()?'Describe the picture…':'Ask anything…';$('reach').textContent=editing()?''+(editor.character()?'Paint over the whole person to replace. The new one will look similar, not identical. ':'')+'Makes 3 versions to choose from, free and offline, usually in 2 to 3 minutes. Only the painted part changes, and your own file stays as it is.':drawing()?'Makes 3 pictures to choose from, free and offline, usually in 2 to 3 minutes. They are kept in the data/pictures folder of Dev Squad.':$('web').checked?'Web search is on: your question goes to free search services (Exa'+(exaKey?' with your key':'')+' and Parallel), and pictures load from their own websites. Follow-ups may include names from this chat.':'Runs on your laptop, free and offline.';$('input').maxLength=drawing()?1000:budget();}
@@ -133,7 +133,7 @@
  async function ask(text,change=null,attached=null){
   const target=chat||={id:crypto.randomUUID(),title:text.replace(/\s+/g,' ').slice(0,60),messages:[]},draws=drawing(),model=draws?'Made on this laptop':$('model').value,web=$('web').checked;
   const key=attached&&crypto.randomUUID();if(attached)try{await files.save(key,attached.data);}catch{files.restore(attached.taken);if(!target.messages.length)chat=null;$('input').value=text;return showError('This browser is out of space for files. Delete an old chat and try again.');}
-  target.messages.push({role:'user',content:text,...(attached?{files:{key,names:attached.names,size:attached.size,pictures:attached.pictures}}:{})});
+  target.at=Date.now();target.messages.push({role:'user',content:text,...(attached?{files:{key,names:attached.names,size:attached.size,pictures:attached.pictures}}:{})});
   const history=recent(target.messages),job=running={chat:target,text:'',web:null,pictures:[],about:text,status:'',wait:draws?'Getting ready…':attached?'Reading your files. Pictures and videos can take up to a minute…':'Waiting for the model…',body:null,stop:new AbortController()};
   const pictured=note=>({role:'assistant',content:(change?(change.character?'Swapped in the character. ':'Changed the painted part. ')+job.pictures.length+' version'+(job.pictures.length===1?'':'s'):'Made '+job.pictures.length+' picture'+(job.pictures.length===1?'':'s')+' of')+': '+text,model,note,pictures:job.pictures,about:text});
   let end=null,problem='',frame=0;showError('');save(target);draw();
@@ -177,7 +177,7 @@
      target.plan={...draft,answers:questions.map(question=>({question,answer:''})),requestId:crypto.randomUUID(),messages:target.messages.length,note};save(target);
     }finally{running=null;}
    }
-   if(chat===target){plan.show(target.plan,team,target.plan.note);draw();$('plan-title').focus();$('plan').scrollTop=0;}else draw();
+   if(chat===target){const twins=sameName(load(),target),note=chatNote(target);$('plan-from').textContent='Written from your chat “'+target.title+'”'+(note?' ('+note.replace(/[.\s]+$/,'')+').':'.')+(twins?' You have '+(twins===1?'another chat':twins+' other chats')+' with this name, so check that this is the right one.':'');plan.show(target.plan,team,target.plan.note);draw();$('plan-title').focus();$('plan').scrollTop=0;}else draw();
   }catch(error){draw();if(error.name!=='AbortError')showError(error instanceof TypeError?'Lost the connection to Dev Squad.':error.message);}
  }
  async function buildPlan({name,folder,roles,...details}){

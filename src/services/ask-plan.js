@@ -1,7 +1,12 @@
 // Turns an Ask chat into a written plan the owner can check and change.
 // The key names are in alphabetical order because Ollama fills them in that order.
-const strings={type:'array',items:{type:'string'}};
-export const PLAN_FORMAT={type:'object',properties:{about:{type:'string'},must:strings,name:{type:'string'},questions:strings,tests:strings,users:{type:'string'}},required:['about','must','name','questions','tests','users']};
+// The limits and the repeat penalty stop a small model from circling ("must not
+// include any other…") until it runs out of room, which short chats set off.
+const strings=maxItems=>({type:'array',items:{type:'string'},maxItems});
+export const PLAN_OPTIONS={temperature:0,repeat_penalty:1.1,repeat_last_n:256};
+// Replaces the chat model's own instructions, which otherwise end up in the plan.
+export const PLAN_SYSTEM='You write project plans from a chat. Write only what the person in the chat asked for.';
+export const PLAN_FORMAT={type:'object',properties:{about:{type:'string'},must:strings(60),name:{type:'string'},questions:strings(3),tests:strings(12),users:{type:'string'}},required:['about','must','name','questions','tests','users']};
 export const PLAN_REQUEST=`Write up what was planned in this chat as a project plan for programmers who have not seen the chat.
 How to write it. These are notes for you, so never repeat them in the plan:
 - Use only what the person asked for or agreed to. Silently leave out ideas they turned down or did not answer.
