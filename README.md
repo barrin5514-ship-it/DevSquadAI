@@ -18,6 +18,12 @@ The default server listens only on your own computer. This checkpoint has no aut
 
 If your managed Windows machine uses a system certificate authority, Node may need `NODE_OPTIONS=--use-system-ca` for npm. Do not disable certificate verification.
 
+## Ask: local chat
+
+Open http://127.0.0.1:3000/ask, or choose Ask in the sidebar, for plain questions. It uses the Ollama models `my-ai-fast` or `my-ai` on this computer, so it is free and works offline. Ollama must be running. Ask has no tools and no access to projects or files, never calls a paid provider, and never starts a Studio worker. Chats are saved in the browser, not in the Dev Squad database. Use the Workspace (Build) for project work.
+
+Tick **Search the web** (off by default) to answer from live pages, with links. Ask for pictures or videos and they are shown too; videos open on YouTube. Dev Squad sends the search words to the free Exa and Parallel services, without an account or key. A follow-up question may include names from the chat. Pictures load from their own websites. If no search works, Ask says so instead of guessing.
+
 ## Configuration
 
 Required: `DATABASE_PATH`, `WORKSPACE_DIR`, `BACKUP_DIR`. Relative paths resolve from the terminal's current directory. Database and backups must be outside the workspace, and the database must be outside the backup folder. An external drive can be configured later by using an absolute workspace path; no particular drive is assumed. Startup fails safely if storage cannot be opened.

@@ -1,0 +1,153 @@
+// Ask page: plain chat with the local model. Chats are kept in this browser only.
+(() => {
+ const $=id=>document.getElementById(id),KEY='devsquad.ask.chats.v1',MODEL_KEY='devsquad.ask.model.v1',WEB_KEY='devsquad.ask.web.v1',REPLY_TOKENS=4096,WEB_CHARS=15000;
+ let token='',models=[],chat=null,running=null;
+
+ function load(){try{const list=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(list)?list:[];}catch{return [];}}
+ function store(list){try{localStorage.setItem(KEY,JSON.stringify(list));return true;}catch{return false;}}
+ // Re-read before writing so a second Ask tab does not lose its chats.
+ function save(item){const saved=store([item,...load().filter(c=>c.id!==item.id)]);drawChats();return saved;}
+ function showError(text){$('error').textContent=text;$('error').hidden=!text;}
+ function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
+
+ // Model text is only ever added as text, never as HTML.
+ // Links come from the search results, never from the model's own words.
+ function link(url,text,label){const a=el('a','',text);a.href=/^https?:\/\//i.test(url)?url:'#';a.target='_blank';a.rel='noopener noreferrer';if(label)a.title=label;return a;}
+ function inline(host,text,sources=[]){
+  for(const part of text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\[\d\])/)){
+   const source=/^\[\d\]$/.test(part)&&sources[part[1]-1];
+   if(source){host.append(link(source.url,part,source.title));continue;}
+   if(/^`[^`]+`$/.test(part))host.append(el('code','',part.slice(1,-1)));
+   else if(/^\*\*[^*]+\*\*$/.test(part)){const strong=el('strong');inline(strong,part.slice(2,-2).replaceAll('`',''),sources);host.append(strong);}
+   else if(part)host.append(part);
+  }
+ }
+ function prose(host,text,sources){inline(host,text.replace(/^#{1,6}\s+(.+)$/gm,(_,title)=>'**'+title.replaceAll('**','')+'**').replace(/^(\s*)[*-]\s+/gm,'$1• '),sources);}
+ function write(host,text,sources){
+  host.replaceChildren();let last=0;
+  for(const m of text.matchAll(/```[^\n`]*\n([\s\S]*?)(?:```|$)/g)){
+   prose(host,text.slice(last,m.index).trim(),sources);
+   const pre=el('pre');pre.append(el('code','',m[1].replace(/\n$/,'')));host.append(pre);last=m.index+m[0].length;
+  }
+  prose(host,text.slice(last).trim(),sources);
+ }
+
+ // A tile whose picture will not load removes itself.
+ function tile(url,image,title,cls){
+  const a=link(url,'',title),img=el('img');a.className=cls;img.alt=title;img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>{const box=a.parentElement;a.remove();if(box&&!box.children.length)box.replaceWith(el('p','note','None of these could be loaded.'));};
+  // YouTube answers with a tiny grey picture when a video no longer exists.
+  if(cls==='video')img.onload=()=>{if(img.naturalWidth<=120)img.onerror();};
+  img.src=image;
+  a.append(img,el('span','',title));return a;
+ }
+ function found(web){
+  const box=el('div','found'),add=(title,cls,items)=>{if(!items?.length)return;const part=el(cls==='sources'?'ol':'div',cls);part.append(...items);box.append(el('h2','',title),part);};
+  add('Pictures','pictures',web.images?.map(i=>tile(i.url,i.image,i.title,'picture')));
+  add('Videos','videos',web.videos?.map(v=>tile('https://www.youtube.com/watch?v='+encodeURIComponent(v.id),'https://i.ytimg.com/vi/'+encodeURIComponent(v.id)+'/hqdefault.jpg',v.title,'video')));
+  add('Pages used','sources',web.sources?.map(s=>{const row=el('li');row.append(link(s.url,s.title),el('span','',' '+new URL(s.url).hostname.replace(/^www\./,'')+(s.date?' · '+s.date:'')));return row;}));
+  box.append(el('p','note',[web.note,'Searched the web for “'+web.query+'”.'].filter(Boolean).join(' ')));return box;
+ }
+ function bubble(message){
+  const box=el('article','message '+message.role),body=el('div','body');box.append(body);
+  if(message.role==='user'){body.textContent=message.content;return {box,body};}
+  write(body,message.content,message.web?.sources);if(message.web)box.append(found(message.web));
+  const foot=el('footer'),copy=el('button','','Copy');copy.type='button';
+  copy.onclick=async()=>{try{await navigator.clipboard.writeText(message.content);copy.textContent='Copied';}catch{copy.textContent='Copy failed';}setTimeout(()=>{copy.textContent='Copy';},1500);};
+  foot.append(copy,el('span','',[message.model,message.speed&&message.speed+' tokens/s',message.note].filter(Boolean).join(' · ')));box.append(foot);
+  return {box,body};
+ }
+ function drawChats(){
+  $('chats').replaceChildren(...load().map(item=>{
+   const row=el('li'),open=el('button','',item.title),remove=el('button','','×');open.type=remove.type='button';
+   open.title=item.title;open.setAttribute('aria-current',String(item.id===chat?.id));open.onclick=()=>openChat(item.id);
+   remove.setAttribute('aria-label','Delete '+item.title);remove.disabled=running?.chat.id===item.id;
+   remove.onclick=()=>{if(!confirm('Delete "'+item.title+'"? This cannot be undone.'))return;store(load().filter(c=>c.id!==item.id));if(chat?.id===item.id)chat=null;draw();};
+   row.append(open,remove);return row;
+  }));
+ }
+ function controls(){$('send').hidden=!!running;$('stop').hidden=!running;$('send').disabled=!models.length;$('model').disabled=$('web').disabled=!!running;}
+ function reach(){$('reach').textContent=$('web').checked?'Web search is on: your question goes to free search services (Exa and Parallel), and pictures load from their own websites. Follow-ups may include names from this chat.':'Runs on your laptop, free and offline.';$('input').maxLength=budget();}
+ function draw(){
+  $('title').textContent=chat?.title||'New chat';
+  $('messages').replaceChildren(...(chat?chat.messages.map(m=>bubble(m).box):[el('p','empty','What would you like to know?')]));
+  if(running&&running.chat===chat){const box=el('article','message assistant');running.body=el('div','body');running.body.classList.toggle('waiting',!running.text);write(running.body,running.text||running.wait,running.web?.sources);box.append(running.body);$('messages').append(box);}
+  drawChats();controls();$('messages').scrollTop=$('messages').scrollHeight;
+ }
+ function openChat(id){chat=running?.chat.id===id?running.chat:load().find(c=>c.id===id)||null;showError('');draw();$('input').focus();}
+
+ async function request(route,options={}){
+  for(let attempt=0;;attempt++){
+   if(!token){const session=await fetch('/api/console/session',{signal:options.signal});if(!session.ok)throw Error('Could not open a Dev Squad session. Refresh the page.');token=(await session.json()).data.token;}
+   const response=await fetch(route,{...options,headers:{'content-type':'application/json','x-dashboard-token':token}});
+   // A restarted server issues a new token, so refresh it once.
+   if(response.status===403&&!attempt){token='';continue;}
+   if(!response.ok)throw Error((await response.json().catch(()=>null))?.error?.message||'Something went wrong. Try again.');
+   return response;
+  }
+ }
+ const context=()=>models.find(m=>m.name===$('model').value)?.context||4096;
+ // Roughly three characters per token, leaving room for the reply.
+ const budget=()=>Math.max(3000,(context()-REPLY_TOKENS)*3-($('web').checked?WEB_CHARS:0));
+ function recent(messages){
+  let used=0,start=messages.length-1;
+  for(let i=start;i>=0&&messages.length-i<200;i--){used+=messages[i].content.length;if(used>budget()&&i<messages.length-1)break;start=i;}
+  while(messages[start].role!=='user')start++;
+  return {list:messages.slice(start).map(({role,content})=>({role,content})),dropped:start>0};
+ }
+ async function connect(){
+  try{
+   const {data}=await(await request('/api/ask/status')).json();
+   const wanted=$('model').value||localStorage.getItem(MODEL_KEY);models=data.models;
+   $('model').replaceChildren(...models.map(m=>new Option(m.name+' ('+Math.round(m.context/1024)+'K)',m.name)));
+   if(models.some(m=>m.name===wanted))$('model').value=wanted;
+   $('input').maxLength=budget();
+   $('status').textContent=!data.running?'○ Ollama is off':models.length?'● Ready':'○ No model';
+   showError(!data.running?'Ollama is not running. Open the Ollama app, then come back to this page.':models.length?'':'my-ai-fast and my-ai are not installed in Ollama.');
+  }catch(error){models=[];$('status').textContent='○ Not connected';showError(error instanceof TypeError?'Dev Squad is not running. Start it, then refresh this page.':error.message);}
+  controls();
+ }
+
+ async function ask(text){
+  const target=chat||={id:crypto.randomUUID(),title:text.replace(/\s+/g,' ').slice(0,60),messages:[]},model=$('model').value,web=$('web').checked;
+  target.messages.push({role:'user',content:text});
+  const history=recent(target.messages),job=running={chat:target,text:'',web:null,status:'',wait:'Waiting for the model…',body:null,stop:new AbortController()};
+  let end=null,problem='',frame=0;showError('');save(target);draw();
+  const paint=()=>{frame=0;if(!job.body?.isConnected||!job.text)return;const box=$('messages'),follow=box.scrollHeight-box.scrollTop-box.clientHeight<80;job.body.classList.remove('waiting');write(job.body,job.text,job.web?.sources);if(follow)box.scrollTop=box.scrollHeight;};
+  // Ollama answers one request at a time, so explain a long wait instead of looking frozen.
+  const slow=setTimeout(()=>{if(job.status)return;job.wait='Still waiting. The model is starting up, or it is busy with another chat, such as one in the Ollama app.';if(!job.text&&job.body)write(job.body,job.wait);},8000);
+  try{
+   const response=await request('/api/ask/chat',{method:'POST',signal:job.stop.signal,body:JSON.stringify({model,messages:history.list,web})});
+   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();let buffer='';
+   for(;;){
+    const {value,done}=await reader.read();if(done)break;
+    const lines=(buffer+value).split('\n');buffer=lines.pop();
+    for(const line of lines){const part=JSON.parse(line);if(part.error)problem=part.error;if(part.web)job.web=part.web;if(part.status){job.status=job.wait=part.status;if(!job.text&&job.body)write(job.body,job.wait);}if(part.text)job.text+=part.text;if(part.done)end=part;}
+    frame||=requestAnimationFrame(paint);
+   }
+   if(!end&&!problem)problem='The reply was cut off. Try again.';
+  }catch(error){if(error.name!=='AbortError')problem=error instanceof TypeError?'Lost the connection to Dev Squad.':error.message;}
+  clearTimeout(slow);cancelAnimationFrame(frame);running=null;
+  const note=[!end&&(problem?'Incomplete':'Stopped'),end?.cut&&'Reached the length limit. Say "continue" for more',history.dropped&&'Older messages were left out to fit'].filter(Boolean).join(' · ');
+  if(job.text.trim())target.messages.push({role:'assistant',content:job.text.trim(),model,speed:end?.speed,note,...(job.web?{web:job.web}:{})});
+  else{ // Nothing came back: return the question to the box so it is easy to resend.
+   target.messages.pop();if(chat===target&&!$('input').value)$('input').value=text;
+   if(!target.messages.length){store(load().filter(c=>c.id!==target.id));if(chat===target)chat=null;}
+  }
+  if(target.messages.length&&!save(target))problem='This browser is out of space for saved chats. Delete an old chat to keep saving.';
+  draw();if(problem)showError(problem);
+ }
+
+ const grow=()=>{const box=$('input');box.style.height='auto';box.style.height=box.scrollHeight+2+'px';};
+ $('composer').onsubmit=event=>{event.preventDefault();const text=$('input').value.trim();if(!text||running||!models.length)return;$('input').value='';grow();ask(text).finally(grow);};
+ $('input').oninput=grow;
+ $('input').onkeydown=event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();$('composer').requestSubmit();}};
+ $('stop').onclick=()=>running?.stop.abort();
+ $('new').onclick=()=>{chat=null;showError('');draw();$('input').focus();};
+ $('model').onchange=()=>{try{localStorage.setItem(MODEL_KEY,$('model').value);}catch{/* The choice still applies to this visit. */}$('input').maxLength=budget();};
+ $('web').onchange=()=>{try{localStorage.setItem(WEB_KEY,$('web').checked?'on':'off');}catch{/* The choice still applies to this visit. */}reach();};
+ try{$('web').checked=localStorage.getItem(WEB_KEY)==='on';}catch{/* Off is the safe default. */}
+ reach();
+ window.addEventListener('storage',event=>{if(event.key===KEY)drawChats();});
+ window.addEventListener('focus',()=>{if(!running&&!models.length)connect();});
+ draw();connect();
+})();

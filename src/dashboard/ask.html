@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Ask · Dev Squad AI</title><link rel="stylesheet" href="/ask.css"><script src="/ask.js" defer></script></head>
+<body>
+<aside aria-label="Chats">
+ <strong class="brand">Dev Squad AI</strong>
+ <nav class="switch" aria-label="Ask or Build"><a href="/ask" aria-current="page">Ask</a><a href="/team">Build</a></nav>
+ <button id="new" type="button">+ New chat</button>
+ <ul id="chats"></ul>
+ <small>Chats stay in this browser on this computer.</small>
+</aside>
+<main>
+ <header><h1 id="title">New chat</h1><label>Model <select id="model"></select></label><span id="status" role="status">Connecting…</span></header>
+ <section id="messages" role="log" aria-label="Conversation" tabindex="0"></section>
+ <p id="error" role="alert" hidden></p>
+ <form id="composer">
+  <textarea id="input" rows="2" aria-label="Your message" placeholder="Ask anything…"></textarea>
+  <label class="web"><input id="web" type="checkbox"> Search the web</label>
+  <button id="send" type="submit">Send</button><button id="stop" type="button" hidden>Stop</button>
+ </form>
+ <p class="hint"><span id="reach"></span> It can’t see your projects or change files, and it can be wrong. Enter sends, Shift+Enter adds a line.</p>
+</main>
+</body></html>

@@ -1,0 +1,103 @@
+// Ask is a plain chat with the owner's own model, running in Ollama on this PC.
+// It has no tools, no project access and no paid provider, and it never starts a Studio worker.
+// With web search on, Dev Squad itself searches first and hands the model the results.
+import {Router} from 'express';
+import {ApiError} from '../middleware/errors.js';
+import {webSearch,searchPrompt,SEARCH_RULES} from './web-search.js';
+
+const OLLAMA='http://127.0.0.1:11434';
+const MODELS=['my-ai-fast','my-ai']; // Preferred first. Nothing else can be requested.
+const MAX_MESSAGES=200,MAX_CHARS=100000,MAX_REPLY_TOKENS=4096;
+
+export function askRoutes(fetchImpl=fetch){
+ const r=Router(),search=webSearch(fetchImpl);
+ const call=(route,options={})=>fetchImpl(OLLAMA+route,{redirect:'error',...options});
+ const post=(route,body,signal)=>call(route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal});
+
+ // Ollama can also list cloud models under local names. Those are never offered here.
+ async function installed(){
+  const response=await call('/api/tags',{signal:AbortSignal.timeout(3000)});
+  if(!response.ok)throw Error('Ollama did not answer');
+  const {models=[]}=await response.json();
+  return MODELS.filter(name=>models.some(m=>m.name===name+':latest'&&!m.remote_host&&!m.remote_model));
+ }
+ async function contextSize(model){
+  const response=await post('/api/show',{model},AbortSignal.timeout(3000));
+  const match=response.ok&&/^num_ctx\s+(\d+)/m.exec((await response.json()).parameters||'');
+  return match?Number(match[1]):4096;
+ }
+
+ // "How old is he?" means nothing to a search engine, so a follow-up is reworded from the chat.
+ async function searchWords(model,messages,signal){
+  const question=messages.at(-1).content.replace(/\s+/g,' ').trim().slice(0,400);
+  if(messages.length===1)return question;
+  try{
+   const talk=messages.slice(-5).map(m=>(m.role==='user'?'Person: ':'Assistant: ')+m.content.slice(0,600)).join('\n');
+   const response=await post('/api/chat',{model,stream:false,think:false,options:{num_predict:40,temperature:0},messages:[{role:'system',content:'Write one short web search query for the last thing the Person said. Replace words like "he" or "it" with the names from the conversation. If it starts a new subject, ignore the earlier conversation. Reply with the query only.'},{role:'user',content:talk}]},AbortSignal.any([signal,AbortSignal.timeout(30000)]));
+   const words=String((await response.json()).message?.content||'').trim().split('\n')[0].replace(/^["'\s]+|["'\s]+$/g,'').slice(0,200);
+   return words||question;
+  }catch(error){if(signal.aborted)throw error;return question;}
+ }
+
+ r.get('/status',async(_req,res)=>{
+  let data;
+  try{data={running:true,models:await Promise.all((await installed()).map(async name=>({name,context:await contextSize(name)})))};}
+  catch{data={running:false,models:[]};}
+  res.json({data});
+ });
+
+ r.post('/chat',async(req,res)=>{
+  const {model,messages,web=false}=req.body||{};
+  if(!MODELS.includes(model))throw new ApiError(400,'Choose one of your local models.');
+  if(!Array.isArray(messages)||!messages.length||messages.length>MAX_MESSAGES)throw new ApiError(400,'Type a message first.');
+  if(!messages.every(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string'&&m.content.trim()&&m.content.length<=MAX_CHARS)||messages.at(-1).role!=='user')throw new ApiError(400,'That message is empty or too long.');
+
+  if(typeof web!=='boolean')throw new ApiError(400,'Web search must be on or off.');
+
+  // Closing the page or pressing Stop also stops the model.
+  const stop=new AbortController();
+  res.on('close',()=>stop.abort());
+  const send=value=>res.write(JSON.stringify(value)+'\n'),open=()=>res.set('Cache-Control','no-store').type('application/x-ndjson');
+  let upstream,chat=messages.map(({role,content})=>({role,content}));
+  try{
+   if(!(await installed()).includes(model))throw new ApiError(409,`${model} is not installed in Ollama.`);
+   if(web){
+    open();send({status:'Searching the web…'});
+    const results=await search(await searchWords(model,chat,stop.signal),chat.at(-1).content,stop.signal);
+    send({web:{query:results.query,sources:results.found.map(({title,url,date})=>({title,url,date})),images:results.images,videos:results.videos,note:results.note},status:'Reading what was found…'});
+    chat=[{role:'system',content:SEARCH_RULES},...chat.slice(0,-1),{role:'user',content:searchPrompt(chat.at(-1).content,results)}];
+   }
+   upstream=await post('/api/chat',{model,stream:true,think:false,options:{num_predict:MAX_REPLY_TOKENS},messages:chat},stop.signal);
+  }catch(error){
+   if(stop.signal.aborted)return;
+   if(res.headersSent){send({error:/^The web search/.test(error.message)?error.message:'The local model could not answer. Check that Ollama is open, then try again.'});return res.end();}
+   throw error instanceof ApiError?error:new ApiError(503,'Ollama is not running. Open the Ollama app, then try again.');
+  }
+  if(!upstream.ok||!upstream.body){
+   if(!res.headersSent)throw new ApiError(502,'The local model could not answer. Try again.');
+   send({error:'The local model could not answer. Try again.'});return res.end();
+  }
+  if(!res.headersSent)open();
+  let finished=false;
+  const handle=line=>{
+   if(!line.trim())return;
+   const part=JSON.parse(line);
+   if(part.error)throw Error('Model error');
+   // Any "thinking" field is deliberately dropped: hidden reasoning is never shown or saved.
+   if(part.message?.content)send({text:part.message.content});
+   if(part.done){finished=true;send({done:true,cut:part.done_reason==='length',speed:part.eval_duration?Math.round(part.eval_count/part.eval_duration*1e10)/10:null});}
+  };
+  try{
+   const decoder=new TextDecoder();let buffer='';
+   for await(const chunk of upstream.body){
+    buffer+=decoder.decode(chunk,{stream:true});
+    const lines=buffer.split('\n');buffer=lines.pop();
+    lines.forEach(handle);
+   }
+   handle(buffer+decoder.decode());
+   if(!finished)throw Error('Reply ended early');
+  }catch{if(!stop.signal.aborted)send({error:'The local model stopped before finishing. Try again.'});}
+  res.end();
+ });
+ return r;
+}

@@ -4,6 +4,7 @@ import {ProjectConnections} from './services/project-connections.js';
 import {ProjectStudio} from './services/project-studio.js';
 import {WorkspacePreview} from './services/workspace-preview.js';
 import {consoleRoutes,dashboardAccess} from './routes/console.js';
+import {askRoutes} from './services/ask-chat.js';
 import {claimRuntime} from './services/runtime-lease.js';
 import express from 'express';
 import { openDatabase } from './database/index.js';
@@ -37,6 +38,10 @@ export function createApp(config, options = {}) {
     app.disable('x-powered-by');
     app.use('/api/console',parseJSON,consoleRoutes(team,service,access));
     app.use('/api/team',access.local,access.requireToken,parseJSON,teamRoutes(team));
+    app.use('/api/ask',access.local,access.requireToken,parseJSON,askRoutes(options.fetchImpl));
+    app.get('/ask',(req,res)=>res.set('Content-Security-Policy',"default-src 'self'; img-src 'self' https:; frame-ancestors 'none'").sendFile(fileURLToPath(new URL('./dashboard/ask.html',import.meta.url))));
+    app.get('/ask.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask.js',import.meta.url))));
+    app.get('/ask.css',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask.css',import.meta.url))));
     app.get('/team-dashboard.css',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/dashboard.css',import.meta.url))));
     app.get('/',(req,res)=>res.redirect('/team'));
     app.get('/team',(req,res)=>res.set('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'").sendFile(fileURLToPath(new URL('./dashboard/index.html',import.meta.url))));
