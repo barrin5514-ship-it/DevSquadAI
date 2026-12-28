@@ -10,6 +10,7 @@ import {ApiError} from '../middleware/errors.js';
 import {hasVisibleText} from '../middleware/ai-validation.js';
 
 const MODEL='Realistic_Vision_V6.0_NV_B1_fp16.safetensors',VAE='vae-ft-mse-840000-ema-pruned.safetensors';
+const EDITOR='Realistic_Vision_V6.0_NV_B1_inpainting_fp16.safetensors';
 const HOW_MANY=3,MAX_PROMPT=1000;
 // First size, then the size of the second pass that sharpens it.
 const SHAPES={tall:[616,768,928,1152],wide:[768,616,1152,928],square:[680,680,1024,1024]};
@@ -37,27 +38,80 @@ function recipe(prompt,shape,seed,name){
  };
 }
 
+
+// Editing: area is the painted box {x,y,w,h} inside a picture of width by height.
+const eight=n=>Math.max(64,Math.round(n/8)*8),fit=(w,h,pixels)=>{const s=Math.sqrt(pixels/(w*h));return [eight(w*s),eight(h*s)];};
+function surroundings({width,height},{x,y,w,h}){
+ const side=(at,size,full)=>{const want=Math.min(full,Math.max(512,size*1.6)),from=Math.max(0,Math.min(full-want,at+size/2-want/2));return [Math.floor(from/8)*8,Math.min(full,Math.ceil((from+want)/8)*8)];};
+ const [left,right]=side(x,w,width),[top,bottom]=side(y,h,height);return {x:left,y:top,width:right-left,height:bottom-top};
+}
+function editRecipe({prompt,width,height,area,file,seed,name}){
+ const n=(class_type,inputs)=>({class_type,inputs}),vae=['v',0],part=surroundings({width,height},area);
+ const [w1,h1]=fit(part.width,part.height,473000),[w2,h2]=fit(part.width,part.height,1069000);
+ const scale=(image,w,h,method='bilinear')=>n('ImageScale',{image,upscale_method:method,width:w,height:h,crop:'disabled'}),mask=image=>n('ImageToMask',{image,channel:'red'});
+ const sampler={seed,cfg:5.5,sampler_name:'dpmpp_2m',scheduler:'karras',model:['m',0]};
+ return {
+  m:n('CheckpointLoaderSimple',{ckpt_name:EDITOR}),v:n('VAELoader',{vae_name:VAE}),p:n('CLIPTextEncode',{text:prompt+', high quality',clip:['m',1]}),q:n('CLIPTextEncode',{text:FLAWS,clip:['m',1]}),
+  // The page sends one file: the picture on top, the painted area in white below it.
+  i:n('LoadImage',{image:file}),whole:n('ImageCrop',{image:['i',0],width,height,x:0,y:0}),
+  near:n('ImageCrop',{image:['i',0],...part}),paint:n('ImageCrop',{image:['i',0],...part,y:part.y+height}),
+  n1:scale(['near',0],w1,h1,'lanczos'),a1:scale(['paint',0],w1,h1),b1:mask(['a1',0]),c1:n('GrowMask',{mask:['b1',0],expand:12,tapered_corners:true}),
+  e1:n('InpaintModelConditioning',{positive:['p',0],negative:['q',0],vae,pixels:['n1',0],mask:['c1',0],noise_mask:true}),
+  k1:n('KSampler',{...sampler,steps:28,denoise:1,positive:['e1',0],negative:['e1',1],latent_image:['e1',2]}),d1:n('VAEDecode',{samples:['k1',0],vae}),
+  // Second pass, larger, to sharpen the new part.
+  n2:scale(['d1',0],w2,h2,'lanczos'),a2:scale(['paint',0],w2,h2),b2:mask(['a2',0]),c2:n('GrowMask',{mask:['b2',0],expand:18,tapered_corners:true}),
+  e2:n('InpaintModelConditioning',{positive:['p',0],negative:['q',0],vae,pixels:['n2',0],mask:['c2',0],noise_mask:true}),
+  k2:n('KSampler',{...sampler,steps:24,denoise:0.4,positive:['e2',0],negative:['e2',1],latent_image:['e2',2]}),d2:n('VAEDecode',{samples:['k2',0],vae}),
+  // Only the painted part is put back, with a soft edge. Everything else keeps its exact pixels.
+  back:scale(['d2',0],part.width,part.height,'lanczos'),s1:scale(['paint',0],Math.ceil(part.width/10),Math.ceil(part.height/10),'area'),s2:scale(['s1',0],part.width,part.height,'bicubic'),soft:mask(['s2',0]),
+  d:n('ImageCompositeMasked',{destination:['whole',0],source:['back',0],x:part.x,y:part.y,resize_source:false,mask:['soft',0]}),
+  out:n('SaveImage',{images:['d',0],filename_prefix:name})
+ };
+}
+// The page sends one PNG twice the picture's height. Only its size is read here.
+function sentSize(file){
+ if(!Buffer.isBuffer(file)||file.length<33||file.toString('latin1',0,8)!=='\x89PNG\r\n\x1a\n'||file.toString('latin1',12,16)!=='IHDR')return null;
+ const width=file.readUInt32BE(16),height=file.readUInt32BE(20)/2;
+ return [width,height].every(n=>Number.isInteger(n)&&n%8===0&&n>=256&&n<=1536)&&width*height<=1100000?{width,height}:null;
+}
+
 export class Pictures{
  constructor(folder,output,{command,env={},startMs=180000,pictureMs=300000,pollMs=500,idleMs=120000}={}){
   Object.assign(this,{folder,output,env,startMs,pictureMs,pollMs,idleMs,engine:null,busy:false,idle:null});
   this.command=command||[path.join(folder,'python_embeded','python.exe'),'-s','-c',WRAPPER];
  }
  ready(){return !!this.folder&&['python_embeded/python.exe','ComfyUI/main.py','ComfyUI/models/checkpoints/'+MODEL,'ComfyUI/models/vae/'+VAE].every(file=>fs.existsSync(path.join(this.folder,file)));}
+ canEdit(){return this.ready()&&fs.existsSync(path.join(this.folder,'ComfyUI','models','checkpoints',EDITOR));}
  file(name){return NAME.test(name)&&fs.existsSync(path.join(this.output,name))?name:null;}
 
  // Checked before anything starts. Returns the job, which holds the one place in line.
  accept({prompt,shape='tall'}={}){
   if(!this.ready())throw new ApiError(409,'Picture making is not set up on this computer.');
+  this.checkWords(prompt);
+  if(!Object.hasOwn(SHAPES,shape))throw new ApiError(400,'Choose tall, wide or square.');
+  return this.takeTurn({prompt,shape});
+ }
+ acceptEdit(details,sent){
+  if(!this.canEdit())throw new ApiError(409,'Picture editing is not set up on this computer.');
+  const {prompt,area}=details||{},size=sentSize(sent);this.checkWords(prompt);
+  if(!size)throw new ApiError(400,'That picture could not be used. Choose it again.');
+  const {x,y,w,h}=area||{};
+  if(![x,y,w,h].every(Number.isInteger)||x<0||y<0||w<1||h<1||x+w>size.width||y+h>size.height)throw new ApiError(400,'Paint over the part you want to change first.');
+  return this.takeTurn({prompt,...size,area:{x,y,w,h},sent});
+ }
+ checkWords(prompt){
   if(!hasVisibleText(prompt))throw new ApiError(400,'Describe the picture first.');
   if(prompt.length>MAX_PROMPT)throw new ApiError(400,'Keep the description under '+MAX_PROMPT.toLocaleString('en-US')+' characters.');
-  if(!Object.hasOwn(SHAPES,shape))throw new ApiError(400,'Choose tall, wide or square.');
+ }
+ takeTurn(job){
   if(this.busy)throw new ApiError(409,'Pictures are already being made. Wait for them to finish, or press Stop on that chat.');
   this.busy=true;clearTimeout(this.idle);
-  return {prompt:prompt.replace(/\s+/g,' ').trim(),shape};
+  return {...job,prompt:job.prompt.replace(/\s+/g,' ').trim()};
  }
  async run(job,signal,send,makeRoom=async()=>{}){
   try{
    if(!this.engine){send({status:'Starting the picture maker. This can take a minute…'});await this.start(signal);}
+   if(job.sent){job.file=randomUUID()+'.png';fs.writeFileSync(path.join(this.output,'engine','input',job.file),job.sent);job.sent=null;}
    await makeRoom();signal.throwIfAborted();
    for(let i=1;i<=HOW_MANY;i++){send({status:'Making picture '+i+' of '+HOW_MANY+'. Each takes about half a minute…'});send({picture:await this.one(job,signal)});}
    send({done:true});
@@ -65,7 +119,10 @@ export class Pictures{
    // Closing it is the one sure way to stop the drawing and free the memory.
    await this.close();
    if(!signal.aborted)send({error:error.shown||'The picture maker stopped. It may have run out of memory. Close some programs, then try again.'});
-  }finally{this.busy=false;if(this.engine){this.idle=setTimeout(()=>this.rest(),this.idleMs);this.idle.unref();}}
+  }finally{
+   // The engine needed a copy of the picture being edited. It is not kept.
+   if(job.file)fs.rmSync(path.join(this.output,'engine','input',job.file),{force:true});
+   this.busy=false;if(this.engine){this.idle=setTimeout(()=>this.rest(),this.idleMs);this.idle.unref();}}
  }
  async start(signal){
   for(const sub of ['input','temp','user'])fs.mkdirSync(path.join(this.output,'engine',sub),{recursive:true});
@@ -83,10 +140,10 @@ export class Pictures{
    await wait(this.pollMs,signal);
   }
  }
- async one({prompt,shape},signal){
+ async one(job,signal){
   const engine=this.engine;if(!engine)throw Error('Engine ended');
   const id=randomUUID(),until=Date.now()+this.pictureMs,call=async(route,body)=>(await fetch(engine.base+route,{...(body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{}),signal:AbortSignal.any([signal,AbortSignal.timeout(20000)])})).json();
-  const sent=await call('/prompt',{prompt:recipe(prompt,shape,randomInt(2**47),id)});
+  const sent=await call('/prompt',{prompt:job.file?editRecipe({...job,seed:randomInt(2**47),name:id}):recipe(job.prompt,job.shape,randomInt(2**47),id)});
   if(!sent.prompt_id)throw Error('Refused');
   for(;;){
    await wait(this.pollMs,signal);

@@ -1,7 +1,7 @@
 // Ask page: plain chat with the local model. Chats are kept in this browser only.
 (() => {
  const $=id=>document.getElementById(id),KEY='devsquad.ask.chats.v1',MODEL_KEY='devsquad.ask.model.v1',WEB_KEY='devsquad.ask.web.v1',REPLY_TOKENS=4096,WEB_CHARS=15000;
- let token='',exaKey=false,canDraw=false,models=[],chat=null,running=null;
+ let token='',exaKey=false,canDraw=false,canEdit=false,models=[],chat=null,running=null;
 
  function load(){try{const list=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(list)?list:[];}catch{return [];}}
  function store(list){try{localStorage.setItem(KEY,JSON.stringify(list));return true;}catch{return false;}}
@@ -54,7 +54,9 @@
    const url=location.origin+'/ask/pictures/'+encodeURIComponent(name),card=el('figure','picture'),open=link(url,'','Open full size'),img=el('img'),save=el('a','','Save');
    img.alt='Picture '+(i+1)+': '+title;img.loading='lazy';img.src=url;img.onerror=()=>card.replaceChildren(el('p','note','This picture is no longer on this computer.'));
    save.href=url;save.download='picture-'+name.slice(0,8)+'.png';save.setAttribute('aria-label','Save picture '+(i+1));
-   open.append(img);card.append(open,save);return card;
+   open.append(img);card.append(open,save);
+   if(canEdit){const change=el('button','','Edit');change.type='button';change.setAttribute('aria-label','Edit picture '+(i+1));change.onclick=()=>editPicture(async()=>{const response=await fetch(url);if(!response.ok)throw Error('This picture is no longer on this computer.');return response.blob();});card.append(change);}
+   return card;
   }));
   box.append(grid);return box;
  }
@@ -76,21 +78,23 @@
    row.append(open,remove);return row;
   }));
  }
- function controls(){$('send').hidden=!!running;$('stop').hidden=!running;$('send').disabled=!ready();$('model').disabled=$('web').disabled=$('picture').disabled=$('shape').disabled=!!running;$('picture-choice').hidden=!canDraw;$('shape-choice').hidden=!drawing();}
- const drawing=()=>canDraw&&$('picture').checked,ready=()=>drawing()||!!models.length;
- function reach(){$('input').placeholder=drawing()?'Describe the picture…':'Ask anything…';$('reach').textContent=drawing()?'Makes 3 pictures to choose from, free and offline, usually in 2 to 3 minutes. They are kept in the data/pictures folder of Dev Squad.':$('web').checked?'Web search is on: your question goes to free search services (Exa'+(exaKey?' with your key':'')+' and Parallel), and pictures load from their own websites. Follow-ups may include names from this chat.':'Runs on your laptop, free and offline.';$('input').maxLength=drawing()?1000:budget();}
+ function controls(){$('send').hidden=!!running;$('stop').hidden=!running;$('send').disabled=!ready();$('model').disabled=$('web').disabled=$('picture').disabled=$('shape').disabled=!!running;$('picture-choice').hidden=!canDraw||editing();$('web').parentElement.hidden=editing();$('shape-choice').hidden=!drawing()||editing();$('edit-picture').hidden=!canEdit||editing();$('edit-picture').disabled=!!running;$('messages').hidden=editing()&&!running;$('editor').hidden=!editing()||!!running;}
+ const editor=window.devSquadEditor,editing=()=>editor.active();
+ async function editPicture(read){if(running)return;showError('');try{await editor.open(await read());$('input').focus();}catch(error){showError(error instanceof TypeError?'Lost the connection to Dev Squad.':error.message);}}
+ const drawing=()=>editing()||canDraw&&$('picture').checked,ready=()=>drawing()||!!models.length;
+ function reach(){$('input').placeholder=editing()?'Describe what should be in the painted part…':drawing()?'Describe the picture…':'Ask anything…';$('reach').textContent=editing()?'Makes 3 versions to choose from, free and offline, usually in 2 to 3 minutes. Only the painted part changes, and your own file stays as it is.':drawing()?'Makes 3 pictures to choose from, free and offline, usually in 2 to 3 minutes. They are kept in the data/pictures folder of Dev Squad.':$('web').checked?'Web search is on: your question goes to free search services (Exa'+(exaKey?' with your key':'')+' and Parallel), and pictures load from their own websites. Follow-ups may include names from this chat.':'Runs on your laptop, free and offline.';$('input').maxLength=drawing()?1000:budget();}
  function draw(){
   $('title').textContent=chat?.title||'New chat';
   $('messages').replaceChildren(...(chat?chat.messages.map(m=>bubble(m).box):[el('p','empty','What would you like to know?')]));
   if(running&&running.chat===chat){const box=el('article','message assistant');running.body=el('div','body');running.body.classList.toggle('waiting',!running.text);write(running.body,running.text||running.wait,running.web?.sources);box.append(running.body);if(running.pictures.length)box.append(made(running.pictures,running.about));$('messages').append(box);}
   drawChats();controls();$('messages').scrollTop=$('messages').scrollHeight;
  }
- function openChat(id){chat=running?.chat.id===id?running.chat:load().find(c=>c.id===id)||null;showError('');draw();$('input').focus();}
+ function openChat(id){if(!running)editor.close();chat=running?.chat.id===id?running.chat:load().find(c=>c.id===id)||null;showError('');draw();$('input').focus();}
 
  async function request(route,options={}){
   for(let attempt=0;;attempt++){
    if(!token){const session=await fetch('/api/console/session',{signal:options.signal});if(!session.ok)throw Error('Could not open a Dev Squad session. Refresh the page.');token=(await session.json()).data.token;}
-   const response=await fetch(route,{...options,headers:{'content-type':'application/json','x-dashboard-token':token}});
+   const response=await fetch(route,{...options,headers:{'content-type':'application/json',...options.headers,'x-dashboard-token':token}});
    // A restarted server issues a new token, so refresh it once.
    if(response.status===403&&!attempt){token='';continue;}
    if(!response.ok)throw Error((await response.json().catch(()=>null))?.error?.message||'Something went wrong. Try again.');
@@ -109,7 +113,7 @@
  async function connect(){
   try{
    const {data}=await(await request('/api/ask/status')).json();
-   const wanted=$('model').value||localStorage.getItem(MODEL_KEY);models=data.models;exaKey=data.exaKey;canDraw=!!data.pictures;reach();
+   const wanted=$('model').value||localStorage.getItem(MODEL_KEY);models=data.models;exaKey=data.exaKey;canDraw=!!data.pictures;canEdit=!!data.edits;reach();
    $('model').replaceChildren(...models.map(m=>new Option(m.name+' ('+Math.round(m.context/1024)+'K)',m.name)));
    if(models.some(m=>m.name===wanted))$('model').value=wanted;
    $('input').maxLength=drawing()?1000:budget();
@@ -119,17 +123,17 @@
   controls();
  }
 
- async function ask(text){
+ async function ask(text,change=null){
   const target=chat||={id:crypto.randomUUID(),title:text.replace(/\s+/g,' ').slice(0,60),messages:[]},draws=drawing(),model=draws?'Made on this laptop':$('model').value,web=$('web').checked;
   target.messages.push({role:'user',content:text});
   const history=recent(target.messages),job=running={chat:target,text:'',web:null,pictures:[],about:text,status:'',wait:draws?'Getting ready…':'Waiting for the model…',body:null,stop:new AbortController()};
-  const pictured=note=>({role:'assistant',content:'Made '+job.pictures.length+' picture'+(job.pictures.length===1?'':'s')+' of: '+text,model,note,pictures:job.pictures,about:text});
+  const pictured=note=>({role:'assistant',content:(change?'Changed the painted part. '+job.pictures.length+' version'+(job.pictures.length===1?'':'s'):'Made '+job.pictures.length+' picture'+(job.pictures.length===1?'':'s')+' of')+': '+text,model,note,pictures:job.pictures,about:text});
   let end=null,problem='',frame=0;showError('');save(target);draw();
   const paint=()=>{frame=0;if(!job.body?.isConnected||!job.text)return;const box=$('messages'),follow=box.scrollHeight-box.scrollTop-box.clientHeight<80;job.body.classList.remove('waiting');write(job.body,job.text,job.web?.sources);if(follow)box.scrollTop=box.scrollHeight;};
   // Ollama answers one request at a time, so explain a long wait instead of looking frozen.
   const slow=setTimeout(()=>{if(job.status||draws)return;job.wait='Still waiting. The model is starting up, or it is busy with another chat, such as one in the Ollama app.';if(!job.text&&job.body)write(job.body,job.wait);},8000);
   try{
-   const response=await request(draws?'/api/ask/pictures':'/api/ask/chat',{method:'POST',signal:job.stop.signal,body:JSON.stringify(draws?{prompt:text,shape:$('shape').value}:{model,messages:history.list,web})});
+   const response=await request(change?'/api/ask/edits':draws?'/api/ask/pictures':'/api/ask/chat',{method:'POST',signal:job.stop.signal,...(change?{headers:{'content-type':'image/png','x-edit':encodeURIComponent(JSON.stringify({prompt:text,area:change.area}))}}:{}),body:change?change.file:JSON.stringify(draws?{prompt:text,shape:$('shape').value}:{model,messages:history.list,web})});
    const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();let buffer='';
    for(;;){
     const {value,done}=await reader.read();if(done)break;
@@ -139,7 +143,7 @@
    }
    if(!end&&!problem)problem=draws?'Picture making was cut off. Try again.':'The reply was cut off. Try again.';
   }catch(error){if(error.name!=='AbortError')problem=error instanceof TypeError?'Lost the connection to Dev Squad.':error.message;}
-  clearTimeout(slow);cancelAnimationFrame(frame);running=null;
+  clearTimeout(slow);cancelAnimationFrame(frame);running=null;if(change&&job.pictures.length)editor.close();
   const note=[!end&&(problem?'Incomplete':'Stopped'),end?.cut&&'Reached the length limit. Say "continue" for more',!draws&&history.dropped&&'Older messages were left out to fit'].filter(Boolean).join(' · ');
   if(job.pictures.length)target.messages.push(pictured(note));
   else if(job.text.trim())target.messages.push({role:'assistant',content:job.text.trim(),model,speed:end?.speed,note,...(job.web?{web:job.web}:{})});
@@ -152,12 +156,15 @@
  }
 
  const grow=()=>{const box=$('input');box.style.height='auto';box.style.height=box.scrollHeight+2+'px';};
- $('composer').onsubmit=event=>{event.preventDefault();const text=$('input').value.trim();if(!text||running||!ready())return;$('input').value='';grow();ask(text).finally(grow);};
+ $('composer').onsubmit=event=>{event.preventDefault();const text=$('input').value.trim();if(!text||running||!ready())return;const go=change=>{$('input').value='';grow();ask(text,change).finally(grow);};if(editing())editor.take().then(change=>{if(!running)go(change);}).catch(error=>showError(error.message));else go();};
  $('input').oninput=grow;
  $('send').before(window.devSquadMic.button('ask',{insert:text=>{$('input').value=window.devSquadMic.join($('input').value,text);grow();$('input').focus();},error:showError}));
  $('input').onkeydown=event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();$('composer').requestSubmit();}};
  $('stop').onclick=()=>running?.stop.abort();
- $('new').onclick=()=>{chat=null;showError('');draw();$('input').focus();};
+ $('edit-picture').onclick=()=>$('edit-file').click();
+ $('edit-file').onchange=()=>{const [file]=$('edit-file').files;$('edit-file').value='';if(file)editPicture(async()=>file);};
+ editor.onChange(()=>{reach();controls();});
+ $('new').onclick=()=>{if(!running)editor.close();chat=null;showError('');draw();$('input').focus();};
  $('model').onchange=()=>{try{localStorage.setItem(MODEL_KEY,$('model').value);}catch{/* The choice still applies to this visit. */}$('input').maxLength=drawing()?1000:budget();};
  $('picture').onchange=()=>{if($('picture').checked)$('web').checked=false;reach();controls();};
  $('web').onchange=()=>{if($('web').checked)$('picture').checked=false;controls();try{localStorage.setItem(WEB_KEY,$('web').checked?'on':'off');}catch{/* The choice still applies to this visit. */}reach();};

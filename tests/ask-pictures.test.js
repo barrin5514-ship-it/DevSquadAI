@@ -107,3 +107,43 @@ test('only finished pictures can be opened, and only from this computer',async t
  for(const bad of ['calls.jsonl','..%2fdb.sqlite','engine.log','%2e%2e%5cdb.sqlite','00000000-0000-4000-8000-000000000000_00001_.png'])assert.equal((await fetch(f.base+'/ask/pictures/'+bad)).status,404,bad);
  assert.equal((await fetch(f.base+'/ask/pictures/'+name,{headers:{'sec-fetch-site':'cross-site'}})).status,403);
 });
+
+// Editing: the page sends one PNG, the picture on top and the painted area below it.
+const EDITOR='ComfyUI/models/checkpoints/Realistic_Vision_V6.0_NV_B1_inpainting_fp16.safetensors';
+function png(width=640,height=1536){const b=Buffer.alloc(200);Buffer.from('89504e470d0a1a0a0000000d49484452','hex').copy(b);b.writeUInt32BE(width,16);b.writeUInt32BE(height,20);return b;}
+async function editor(t,options){
+ const f=await fixture(t,options);fs.mkdirSync(path.join(f.dir,'engine','ComfyUI','models','checkpoints'),{recursive:true});if(options?.installed!==false)fs.writeFileSync(path.join(f.dir,'engine',EDITOR),'');
+ const edit=async({prompt='a blue raincoat',area={x:200,y:300,w:160,h:200},file=png(),details}={})=>{const response=await fetch(f.base+'/api/ask/edits',{method:'POST',headers:{'content-type':'image/png','x-dashboard-token':f.headers['x-dashboard-token'],'x-edit':details??encodeURIComponent(JSON.stringify({prompt,area}))},body:file}),raw=await response.text(),parts=response.ok?raw.trim().split('\n').map(line=>JSON.parse(line)):[];return {status:response.status,pictures:parts.filter(p=>p.picture).map(p=>p.picture),error:parts.find(p=>p.error)?.error||(!response.ok&&JSON.parse(raw).error.message)};};
+ return {...f,edit,waiting:()=>fs.readdirSync(path.join(f.dir,'data','pictures','engine','input'))};
+}
+test('a painted area is changed three ways and the sent picture is not kept',async t=>{
+ const f=await editor(t);assert.equal((await f.status()).edits,true);
+ const r=await f.edit();assert.equal(r.error,false);assert.equal(r.pictures.length,3);assert.equal((await fetch(f.base+'/ask/pictures/'+r.pictures[0])).status,200);
+ const graphs=f.graphs(),g=graphs[0];assert.equal(new Set(graphs.map(g=>g.k1.inputs.seed)).size,3);
+ assert.match(g.m.inputs.ckpt_name,/inpainting/);assert.match(g.p.inputs.text,/a blue raincoat/);assert.match(g.i.inputs.image,/^[0-9a-f-]{36}\.png$/);
+ assert.deepEqual([g.whole.inputs.width,g.whole.inputs.height],[640,768]);assert.deepEqual(f.waiting(),[]);
+});
+test('only the painted part is put back, from an area around it that stays inside the picture',async t=>{
+ const f=await editor(t);
+ for(const area of [{x:0,y:0,w:40,h:40},{x:600,y:728,w:40,h:40},{x:0,y:0,w:640,h:768}])await f.edit({area});
+ assert.equal(f.graphs().length,9);
+ for(const g of f.graphs().filter((_,i)=>i%3===0)){
+  const near=g.near.inputs;assert.ok(near.x>=0&&near.y>=0&&near.x+near.width<=640&&near.y+near.height<=768);assert.deepEqual([near.width%8,near.height%8],[0,0]);
+  assert.equal(g.paint.inputs.y,near.y+768,'the painted area is read from the lower half');
+  assert.deepEqual([g.d.inputs.destination,g.d.inputs.mask,g.d.inputs.x,g.d.inputs.y],[['whole',0],['soft',0],near.x,near.y]);assert.deepEqual(g.out.inputs.images,['d',0]);
+ }
+});
+test('picture edits are not refused or steered away by the nude-edit word list',async t=>{
+ const f=await editor(t);
+ for(const prompt of ['nude','make her naked','topless man','remove her clothes','take off all his clothing','without any clothes','undress the character','wearing nothing','remove the bikini','take her clothes off'])assert.equal((await f.edit({prompt})).pictures.length,3,prompt);
+ assert.doesNotMatch(f.graphs()[0].q.inputs.text,/nude|nsfw/i);
+});
+test('broken or oversized edit requests are refused before the engine starts',async t=>{
+ const f=await editor(t);
+ for(const body of [{file:Buffer.from('not a picture')},{file:png(641,1536)},{file:png(128,256)},{file:png(2048,4096)},{prompt:' '},{area:{x:0,y:0,w:0,h:5}},{area:{x:600,y:0,w:200,h:5}},{area:{x:-1,y:0,w:5,h:5}},{area:{x:0.5,y:0,w:5,h:5}},{area:null},{details:'%E0%A4%A'},{details:'nope'}])assert.equal((await f.edit(body)).status,400,JSON.stringify(body).slice(0,80));
+ assert.equal((await f.edit({file:Buffer.concat([png(),Buffer.alloc(13*1024*1024)])})).status,413);assert.equal(f.pids().length,0);
+});
+test('a failed edit also removes the sent picture, and editing needs its own model',async t=>{
+ const f=await editor(t,{mode:'crash'}),r=await f.edit();assert.equal(r.pictures.length,1);assert.match(r.error,/stopped/i);assert.deepEqual(f.waiting(),[]);
+ const none=await fixture(t);assert.equal((await none.status()).edits,false);
+});

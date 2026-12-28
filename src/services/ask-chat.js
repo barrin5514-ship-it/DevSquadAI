@@ -53,7 +53,7 @@ export function askRoutes(fetchImpl=fetch,exaKey='',pictures=null,speech=null){
   let data;
   try{data={running:true,models:await Promise.all((await installed()).map(async name=>({name,context:await contextSize(name)})))};}
   catch{data={running:false,models:[]};}
-  res.json({data:{...data,exaKey:!!exaKey,pictures:!!pictures?.ready()}}); // Whether a key is set, never the key.
+  res.json({data:{...data,exaKey:!!exaKey,pictures:!!pictures?.ready(),edits:!!pictures?.canEdit()}}); // Whether a key is set, never the key.
  });
 
  // The microphone button. The words come back to the page; nothing is sent to a model here.
@@ -65,15 +65,23 @@ export function askRoutes(fetchImpl=fetch,exaKey='',pictures=null,speech=null){
   catch(error){if(!stop.signal.aborted)throw error;}
  });
 
- r.post('/pictures',async(req,res)=>{
+ r.post('/pictures',(req,res)=>{
   if(!pictures)throw new ApiError(409,'Picture making is not set up on this computer.');
-  const job=pictures.accept(req.body||{}),stop=new AbortController();
+  return drawFor(res,pictures.accept(req.body||{}));
+ });
+ r.post('/edits',raw({type:'image/png',limit:'12mb'}),(req,res)=>{
+  if(!pictures)throw new ApiError(409,'Picture editing is not set up on this computer.');
+  let details;try{details=JSON.parse(decodeURIComponent(req.get('x-edit')||''));}catch{throw new ApiError(400,'That edit could not be read. Try again.');}
+  return drawFor(res,pictures.acceptEdit(details,req.body));
+ });
+ async function drawFor(res,job){
+  const stop=new AbortController();
   // Closing the page or pressing Stop also stops the drawing.
   res.on('close',()=>stop.abort());
   res.set('Cache-Control','no-store').type('application/x-ndjson');
   await pictures.run(job,stop.signal,value=>{if(!stop.signal.aborted)res.write(JSON.stringify(value)+'\n');},makeRoom);
   res.end();
- });
+ }
 
  r.post('/chat',async(req,res)=>{
   const {model,messages,web=false}=req.body||{};

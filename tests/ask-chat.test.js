@@ -38,7 +38,7 @@ test('Ask page, assets and the sidebar entry are served',async t=>{
 test('status offers only the two local models, fast one first',async t=>{
  const f=await fixture(t),get=headers=>fetch(f.base+'/api/ask/status',{headers});
  assert.equal((await get({})).status,403);
- assert.deepEqual((await(await get({'x-dashboard-token':f.token})).json()).data,{running:true,models:[{name:'my-ai-fast',context:16384},{name:'my-ai',context:16384}],exaKey:false,pictures:false});
+ assert.deepEqual((await(await get({'x-dashboard-token':f.token})).json()).data,{running:true,models:[{name:'my-ai-fast',context:16384},{name:'my-ai',context:16384}],exaKey:false,pictures:false,edits:false});
 });
 test('replies stream through without hidden reasoning or project records',async t=>{
  const f=await fixture(t,{chat:()=>lines({message:{content:'',thinking:'SECRET REASONING'}},{message:{content:'Hi '}},{message:{content:'there'}},{done:true,done_reason:'stop',eval_count:50,eval_duration:1e9})});
@@ -58,7 +58,7 @@ test('other models, cloud models and malformed messages are refused before the m
 test('a stopped Ollama gives a clear message',async t=>{
  const f=await fixture(t,{models:null}),response=await f.send(hello);
  assert.equal(response.status,503);assert.match((await response.json()).error.message,/Ollama is not running/);
- assert.deepEqual((await(await fetch(f.base+'/api/ask/status',{headers:{'x-dashboard-token':f.token}})).json()).data,{running:false,models:[],exaKey:false,pictures:false});
+ assert.deepEqual((await(await fetch(f.base+'/api/ask/status',{headers:{'x-dashboard-token':f.token}})).json()).data,{running:false,models:[],exaKey:false,pictures:false,edits:false});
 });
 test('a reply that ends early is reported as an error',async t=>{
  const f=await fixture(t,{chat:()=>lines({message:{content:'Half'}})});

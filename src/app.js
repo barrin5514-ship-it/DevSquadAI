@@ -47,6 +47,7 @@ export function createApp(config, options = {}) {
     app.get('/ask/pictures/:name',access.local,(req,res,next)=>{const name=pictures.file(req.params.name);if(!name)return next(new ApiError(404,'That picture is no longer here.'));res.set('Cross-Origin-Resource-Policy','same-origin').sendFile(name,{root:pictures.output,cacheControl:false});});
     app.get('/ask.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask.js',import.meta.url))));
     app.get('/microphone.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/microphone.js',import.meta.url))));
+    app.get('/picture-editor.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/picture-editor.js',import.meta.url))));
     app.get('/ask.css',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask.css',import.meta.url))));
     app.get('/team-dashboard.css',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/dashboard.css',import.meta.url))));
     app.get('/',(req,res)=>res.redirect('/team'));

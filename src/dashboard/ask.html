@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Ask · Dev Squad AI</title><link rel="stylesheet" href="/ask.css"><script src="/microphone.js" defer></script><script src="/ask.js" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Ask · Dev Squad AI</title><link rel="stylesheet" href="/ask.css"><script src="/microphone.js" defer></script><script src="/picture-editor.js" defer></script><script src="/ask.js" defer></script></head>
 <body>
 <aside aria-label="Chats">
  <strong class="brand">Dev Squad AI</strong>
@@ -11,12 +11,17 @@
 <main>
  <header><h1 id="title">New chat</h1><label>Model <select id="model"></select></label><span id="status" role="status">Connecting…</span></header>
  <section id="messages" role="log" aria-label="Conversation" tabindex="0"></section>
+ <section id="editor" aria-label="Edit a picture" hidden>
+  <div class="stage"><canvas id="canvas" aria-label="Your picture. Drag to paint over the part you want to change."></canvas></div>
+  <div class="tools"><span>Paint over the part to change.</span><label>Brush <input id="brush" type="range" min="1" max="25" value="8"></label><button id="undo" type="button">Undo</button><button id="clear" type="button">Clear</button><button id="close-editor" type="button">Cancel edit</button></div>
+ </section>
  <p id="error" role="alert" hidden></p>
  <form id="composer">
   <textarea id="input" rows="2" aria-label="Your message" placeholder="Ask anything…"></textarea>
   <label class="web"><input id="web" type="checkbox"> Search the web</label>
   <label class="web" id="picture-choice" hidden><input id="picture" type="checkbox"> Make a picture</label>
   <label class="shape" id="shape-choice" hidden>Shape <select id="shape"><option value="tall">Tall</option><option value="wide">Wide</option><option value="square">Square</option></select></label>
+  <button id="edit-picture" type="button" hidden>Edit a picture</button><input id="edit-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Choose a picture to edit" hidden>
   <button id="send" type="submit">Send</button><button id="stop" type="button" hidden>Stop</button>
  </form>
  <p class="hint"><span id="reach"></span> It can’t see your projects or change files, and it can be wrong. Enter sends, Shift+Enter adds a line.</p>
