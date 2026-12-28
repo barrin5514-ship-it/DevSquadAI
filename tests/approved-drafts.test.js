@@ -1,0 +1,72 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {loadConfig} from '../src/config/index.js';
+import {createApp} from '../src/app.js';
+import {once} from 'node:events';
+test('approved project drafts use a bounded single provider and require review',async t=>{
+ process.env.DEVSQUAD_APPROVED_DRAFTS='1';
+ const root=mkdtempSync(join(tmpdir(),'squad-draft-'));
+ const conf=loadConfig({DATABASE_PATH:join(root,'data','db.sqlite'),WORKSPACE_DIR:join(root,'workspace'),BACKUP_DIR:join(root,'backup'),GROQ_API_KEY:'mock-groq',NVIDIA_API_KEY:'mock-nvidia',GEMINI_API_KEY:'mock-gemini',MISTRAL_API_KEY:'mock-mistral'});
+ let calls=0,fail=false;
+ const out=JSON.stringify({files:[{path:'src/add.js',content:'export function add(a,b){return a+b;}'}]});
+ const r=createApp(conf,{fetchImpl:async(url,o)=>{
+  calls++;
+  if(fail)throw Error('timeout');
+  const b=JSON.parse(o.body);
+  assert.equal(b.generationConfig?.maxOutputTokens??b.max_completion_tokens??b.max_tokens,512);
+  assert.equal(b.contents?.[0].parts[0].text??b.messages[1].content,'Write add');
+  return Response.json(url.includes('googleapis')?{candidates:[{finishReason:'STOP',content:{parts:[{text:out}]}}]}:{choices:[{finish_reason:'stop',message:{content:out}}]});
+ }});
+ const server=r.app.listen(0,'127.0.0.1');await once(server,'listening');
+ t.after(()=>{server.close();r.db.close();delete process.env.DEVSQUAD_APPROVED_DRAFTS});
+ const base='http://127.0.0.1:'+server.address().port+'/api/console';
+ const session=(await (await fetch(base+'/session')).json()).data;assert.ok(session.approvedDrafts);
+ const id=r.service.create({name:'Sample'}).id,other=r.service.create({name:'Other'}).id;
+ const path='/studio/projects/'+id+'/ai-drafts';
+ const post=(p,b,token=session.token)=>fetch(base+p,{method:'POST',headers:{'content-type':'application/json','x-dashboard-token':token},body:JSON.stringify(b)});
+ const preview=provider=>post(path+'/preview',{provider,request:'Write add'});
+ const approve=approval=>post(path+'/approve',{approval,confirmed:true});
+ assert.equal((await preview('mistral')).status,400);
+ assert.equal((await post(path+'/preview',{},'bad')).status,403);
+ for(const provider of ['groq','gemini','nvidia']){
+  const {approval}=(await (await preview(provider)).json()).data;
+  assert.ok(approval);
+  assert.equal((await post(path.replace(id,other)+'/approve',{approval,confirmed:true})).status,409);
+  assert.equal((await post(path+'/approve',{approval,confirmed:false})).status,409);
+  const [a,b]=await Promise.all([approve(approval),approve(approval)]);
+  assert.deepEqual([a.status,b.status].sort(),[201,409]);
+  const data=(await (a.ok?a:b).json()).data;
+  assert.equal(data.state,'awaiting_senior_review');assert.ok(data.draft.checks.syntax);
+  assert.equal((await fetch(base+path.replace(id,other)+'/'+data.draft.id)).status,404);
+ }
+ assert.equal(calls,3);
+ const run='/studio/projects/'+id+'/run';
+ const sessionPath='/studio/projects/'+id+'/sessions';
+ const chat=(await (await post(sessionPath,{})).json()).data;
+ let version=chat.version;
+ for(const provider of ['groq','gemini','nvidia']){
+  const body={sendProvider:provider,chatId:chat.id,requestId:crypto.randomUUID(),expectedVersion:version,message:{text:'Write add'},approvedReserve:20};
+  assert.equal((await post(run,{...body,sendProvider:'mistral'})).status,400);
+  assert.equal((await post(run,{...body,approvedReserve:0})).status,400);
+  const result=await post(run,body);
+  assert.equal(result.status,201,await result.clone().text());
+  assert.equal((await result.json()).data.state,'awaiting_senior_review');
+  const current=r.team.studio.detail(chat.id);
+  version=current.version;
+  assert.equal(current.events.at(-1).kind,'provider_draft');
+  assert.equal(current.events.at(-1).agent,provider);
+  assert.equal((await post(run,{...body,expectedVersion:version})).status,409);
+ }
+ assert.equal(calls,6);
+ fail=true;
+ assert.equal((await approve((await (await preview('groq')).json()).data.approval)).status,503);
+ assert.equal((await (await fetch(base+path)).json()).data.remaining,558);
+ const q=(await (await preview('groq')).json()).data;
+ r.db.exec('UPDATE approved_project_drafts SET reserved=174');
+ assert.equal((await approve(q.approval)).status,409);
+ assert.equal((await preview('nvidia')).status,409);
+ assert.equal(calls,7);
+});

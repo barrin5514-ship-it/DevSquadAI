@@ -67,6 +67,7 @@ export class WorkspacePreview {
   if(this.pending.has(id))fail('A preview authorization is already in progress for this project.',409);
   const project=this.studio.root(id),entry=this.selectStaticEntry(id,project,selected);
   if(typeof entry!=='string')return entry;
+  const page=project.resolve(entry);if(fs.existsSync(page)&&fs.statSync(page).size===0)fail('The page '+entry+' is empty, so there is nothing to show yet.',422);
   this.pending.add(id);
   try{
    this.revoke(id,true);

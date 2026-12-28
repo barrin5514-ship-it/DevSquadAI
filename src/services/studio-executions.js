@@ -6,7 +6,7 @@ import path from 'node:path';
 import {ApiError} from '../middleware/errors.js';
 import {transaction} from '../middleware/ai-validation.js';
 import {cleanOutput} from './workspace-output.js';
-import {safeFailedReply} from './studio-failure-evidence.js';
+import {safeFailedReply,fullReplyCap} from './studio-failure-evidence.js';
 const now=()=>new Date().toISOString(),hash=s=>createHash('sha256').update(s).digest('hex');
 const heartbeatFields=new Set(['executionId','progress','lastActivityAt','receivedCharacters']);
 export const isWorkerHeartbeat=update=>Object.keys(update).length>0&&Object.keys(update).every(key=>heartbeatFields.has(key));
@@ -21,7 +21,15 @@ export class StudioExecutions {
  get(id){const r=this.db.prepare('SELECT * FROM studio_executions WHERE id=?').get(id);if(!r)throw new ApiError(404,'Execution not found');return {...r,evidence:JSON.parse(r.evidence)};}
  list(chat){return this.db.prepare('SELECT id FROM studio_executions WHERE chat_id=? ORDER BY rowid').all(chat).map(r=>this.get(r.id));}
  record(id,update){const r=this.get(id);const content=cleanOutput(this.studio.team,update);this.db.prepare('UPDATE studio_executions SET status=?,evidence=?,updated_at=? WHERE id=?').run(update.status||r.status,JSON.stringify({...r.evidence,...content}),now(),id);if(!isWorkerHeartbeat(content))this.studio.event(r.chat_id,'worker_lifecycle',{...content,executionId:id},r.agent);}
+ // Secrets and hidden reasoning are removed first. "changed" marks a reply that
+ // no longer matches what the worker sent, so a replay can say so.
+ keepReply(id,text){
+  if(typeof text!=='string')return;
+  const kept=safeFailedReply(this.studio.team,text,fullReplyCap);
+  this.db.prepare('INSERT INTO studio_failed_replies VALUES (?,?,?,?) ON CONFLICT(execution_id) DO UPDATE SET reply=excluded.reply,changed=excluded.changed').run(id,kept.text,kept.text===text?0:1,now());
+ }
  failure(id,{visibleText,validation,...references}){
+  this.keepReply(id,visibleText);
   const r=this.get(id),prior=r.evidence.failureEvidence||{};
   const cleaned=cleanOutput(this.studio.team,references);
   const preLaunch=cleaned.code==='native_configuration'&&cleaned.unknown!==true;

@@ -7,6 +7,12 @@ Their Send action starts that assigned workflow; maintenance tasks must not send
 Keep token/cost tracking, Stop, stuck detection, folder locks and no-self-review.
 Never force-release an unresolved lock or count assignment as model execution.
 
+Sign-out sheet (one AI tool per folder at a time):
+- Before changing files here, run: node scripts/sign-out.js take --folder . --who "<your tool>" --task "<short task>"
+- If it says another tool has the folder, do not change files. Tell the owner who has it.
+- When finished, or when you stop, run the "done" command it printed. Never clear another tool's entry.
+- Reading needs no sign-out. A tool started by the one holding the folder works under that entry.
+
 For every feature or fix:
 1. Investigate the original failure and implement the smallest useful correction.
 2. Run targeted tests, then appropriate regressions serially on this low-RAM PC.

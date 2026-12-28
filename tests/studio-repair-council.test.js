@@ -46,48 +46,38 @@ test('council agrees on a correction, Builder implements it, and only independen
  assert.equal(j.executions.find(e=>e.id===implemented.content.executionId).status,'completed');
 });
 
-test('all-invalid council responses are classified as missing quorum, not disagreement',async t=>{
+test('all-invalid council responses are recorded as missing quorum and the Builder still gets the findings',async t=>{
  const f=await workflowFixture(t,{mode:'builder-json-once',fallback:false,council:simulatedCouncil({invalidAll:true})});
  const j=await f.run(),[round]=rounds(j);
- assert.equal(j.status,'paused');
- assert.equal(round.content.outcome,'missing_quorum');
+ assert.equal(j.status,'awaiting_owner');
+ assert.equal(round.content.outcome,'findings_only');
+ assert.equal(round.content.reason,'missing_quorum');
  assert.equal(round.content.quorum,false);
  assert.equal(round.content.diagnoses.length,0);
- assert.match(j.state.alert,/quorum/i);
- assert.equal(j.revisions.length,0);
-});test('a council disagreement pauses with findings and no Builder rewrite',async t=>{
+ assert.equal(j.state.corrections,1);
+});test('a council disagreement is recorded and the Builder repairs from the findings, not from an unagreed plan',async t=>{
  const f=await workflowFixture(t,{mode:'builder-json-once',council:simulatedCouncil({disagreeFirst:true})});
  const j=await f.run(),[round]=rounds(j);
- assert.equal(j.status,'paused');
- assert.equal(round.content.outcome,'disagreement');
+ assert.equal(j.status,'awaiting_owner');
+ assert.equal(round.content.outcome,'findings_only');
+ assert.equal(round.content.reason,'disagreement');
+ assert.equal(round.content.synthesis.plan,null);
  assert.equal(round.content.diagnoses.length,3);
  assert.ok(round.content.synthesis.executionId);
  assert.equal(councilCalls(f).length,4);
- assert.equal(f.providerBodies.length,1);
- assert.equal(j.revisions.length,0);
- assert.match(j.state.alert,/could not agree/i);
+ assert.equal(j.state.corrections,1);
+ assert.equal(j.events.some(e=>e.kind==='repair_plan_saved'),false);
 });
 
-test('a Tester failure plus council disagreement exposes a safe same-checkpoint Tester retry',async t=>{
+test('a Tester failure plus council disagreement asks the Tester again and never the Builder',async t=>{
  const f=await workflowFixture(t,{mode:'tester-once',fallback:false,council:simulatedCouncil({disagreeFirst:true})});
- const paused=await f.run();
- assert.equal(paused.status,'paused');
- assert.equal(paused.state.failure.phase,'tester');
- assert.equal(rounds(paused)[0].content.outcome,'disagreement');
- assert.equal(paused.state.writeAccess.verifiedCheckpoint,true);
- const checkpoint=paused.state.teamCheckpointHash,version=paused.version;
- assert.equal(paused.resume.available,true);
- assert.equal(paused.resume.phase,'tester');
- assert.equal(paused.resume.checkpointHash,checkpoint);
- const before=f.calls.length;
- assert.equal((await f.post('/studio/chats/'+f.chat.id+'/retry',{requestId:crypto.randomUUID(),expectedVersion:version,mode:'resume'})).status,202);
- await f.s.wait(f.chat.id);
- const done=f.s.detail(f.chat.id),after=f.calls.slice(before);
+ const done=await f.run(),[round]=rounds(done);
  assert.equal(done.status,'awaiting_owner');
- assert.equal(after[0].phase,'tester');
- assert.equal(after.some(call=>call.phase==='builder'),false);
- assert.equal(done.id,paused.id);
+ assert.equal(round.content.reason,'disagreement');
+ assert.equal(round.content.phase,'tester');
  assert.equal(done.executions.filter(e=>e.phase==='builder').length,1);
+ assert.equal(done.executions.filter(e=>e.phase==='tester').length,2);
+ assert.equal(done.state.corrections||0,0);
 });
 
 test('the first failed independent test convenes the authorized council before the Builder rewrites',async t=>{
@@ -142,14 +132,14 @@ test('council records an absent provider and can agree with two',async t=>{
 });
 
 test('council cycles continue beyond two rounds with fresh evidence',async t=>{
- const f=await workflowFixture(t,{mode:'builder-json-four',fallback:false,council:simulatedCouncil()});
+ const f=await workflowFixture(t,{mode:'builder-json-three',fallback:false,council:simulatedCouncil()});
  const j=await f.run();
  assert.equal(j.status,'awaiting_owner');
- assert.deepEqual(rounds(j).map(e=>e.content.round),[1,2,3,4]);
- assert.equal(new Set(rounds(j).map(e=>e.content.executionId)).size,4);
- assert.equal(councilCalls(f).length,16);
- assert.equal(j.state.corrections,4);
- assert.equal(f.providerBodies.length,5);
+ assert.deepEqual(rounds(j).map(e=>e.content.round),[1,2,3]);
+ assert.equal(new Set(rounds(j).map(e=>e.content.executionId)).size,3);
+ assert.equal(councilCalls(f).length,12);
+ assert.equal(j.state.corrections,3);
+ assert.equal(f.providerBodies.length,4);
  assert.equal(j.state.tests.passed,true);
 });
 
@@ -224,11 +214,7 @@ test('an unknown council call is retained and never replayed in a later discussi
 test('a second malformed Builder reply offers an eligible fallback without dispatching it',async t=>{
  const council={...simulatedCouncil({absent:'claude-code'}),tester:'nemotron'};
  const f=await workflowFixture(t,{mode:'builder-json',council});
- const first=await f.run();
- assert.equal(first.status,'paused');
- const retry=await f.post('/studio/chats/'+f.chat.id+'/retry',{requestId:crypto.randomUUID(),expectedVersion:first.version,mode:'resume'});
- assert.equal(retry.status,202);await f.s.wait(f.chat.id);
- const j=f.s.detail(f.chat.id),offer=j.events.find(e=>e.kind==='repair_fallback_offered');
+ const j=await f.run(),offer=j.events.find(e=>e.kind==='repair_fallback_offered');
  assert.equal(j.status,'paused');
  assert.equal(rounds(j).length,2);
  assert.equal(offer.content.agent,'codex-personal');
@@ -321,9 +307,9 @@ test('a completed council reply with an unusable envelope is failed, not unknown
   return original.call(this,agent,packet,...args);
  };
  const job=await f.run(),[round]=rounds(job);
- assert.equal(round.content.outcome,'missing_quorum');
- assert.equal(job.state.corrections||0,0);
- assert.equal(job.events.some(e=>e.kind==='correction_started'),false);
+ assert.equal(round.content.reason,'missing_quorum');
+ assert.equal(round.content.diagnoses.length,0);
+ assert.equal(job.status,'awaiting_owner');
  const voters=job.executions.filter(e=>e.phase==='council_diagnosis');
  assert.ok(voters.length>=2);assert.ok(voters.every(e=>e.status==='failed'));
  assert.ok(voters.every(e=>e.evidence.outcome==='terminated'));
@@ -342,4 +328,96 @@ test('a council voter that fails before dispatch stays failed and does not block
  assert.ok(job.events.some(e=>e.kind==='correction_started'));
  const failedExecution=job.executions.find(e=>e.phase==='council_diagnosis'&&e.status==='failed');
  assert.ok(failedExecution);assert.equal(failedExecution.evidence.outcome,'terminated');
+});
+
+test('a Builder that keeps failing the same way pauses after three council repairs',async t=>{
+ const council=simulatedCouncil(),reply=council.reply;let turns=0;
+ council.reply=(...args)=>{if(++turns>40)throw Error('Fixture cap: the brake never engaged');return reply(...args);};
+ const f=await workflowFixture(t,{mode:'builder-json',fallback:false,council});
+ const j=await f.run();
+ assert.equal(j.status,'paused');assert.match(j.state.alert,/STUCK/);
+ assert.equal(j.state.corrections,3);assert.equal(f.providerBodies.length,4);
+ assert.equal(rounds(j).length,3);assert.equal(j.resume.available,true);
+});
+
+test('a reworded test cannot hide the same agreed cause from the repeat brake',async t=>{
+ const council=simulatedCouncil({implementation:'export function add(){return 999;}'}),reply=council.reply;let turns=0;
+ council.reply=(...args)=>{if(++turns>40)throw Error('Fixture cap: the brake never engaged');return reply(...args);};
+ const f=await workflowFixture(t,{fallback:false,council});
+ const tests=f.s.workers.tests;let run=0;
+ f.s.workers.tests=async(...args)=>{const r=await tests(...args);if(!r.passed&&!args[3].builderSmoke){run++;r.failures=r.failures.map(name=>name+' reworded '+'abcdefghijklmnop'[run]);}return r;};
+ const j=await f.run();
+ assert.equal(j.status,'paused');assert.match(j.state.alert,/STUCK/);
+ assert.equal(j.state.corrections,3);assert.equal(f.providerBodies.length,4);
+ assert.equal(rounds(j).at(-1).content.outcome,'repeated_cause');
+ assert.equal(j.resume.available,true);assert.equal(j.resume.phase,'builder');
+});
+
+const wordings={deepseek:['output-token-limit-hit','reduce-output-scope'],'codex-personal':['reply-cut-off','smaller-replies'],'claude-code':['output-token-limit-reached','split-task']};
+const worded=synthesis=>({reply(agent,packet){
+ if(packet.phase==='council_synthesis')return report(synthesis(packet.diagnoses));
+ return report({causeKey:wordings[agent][0],fixKey:wordings[agent][1],cause:'The reply was cut off at the output limit.',fix:'Return a smaller reply.',confidence:'high'});
+}});
+const agreement=(d,extra={})=>({causeKey:d[0].causeKey,fixKey:d[0].fixKey,supports:d.map(x=>x.executionId),plan:'Return a smaller complete patch.',why:'All three describe the same cut-off reply.',...extra});
+
+test('diagnoses that agree in substance but use different labels lead to a correction',async t=>{
+ const f=await workflowFixture(t,{mode:'builder-json-once',fallback:false,council:worded(d=>agreement(d))});
+ const j=await f.run(),[round]=rounds(j);
+ assert.equal(round.content.outcome,'agreed');
+ assert.equal(round.content.synthesis.plan.supports.length,3);
+ assert.equal(j.status,'awaiting_owner');assert.equal(j.state.corrections,1);
+});
+
+test('a combined plan still needs two real diagnoses and one of their labels',async t=>{
+ for(const synthesis of [d=>agreement(d,{supports:[d[0].executionId]}),d=>agreement(d,{supports:[d[0].executionId,d[0].executionId]}),d=>agreement(d,{supports:[d[0].executionId,'invented-id']}),d=>agreement(d,{causeKey:'invented-cause'}),d=>agreement(d,{supports:[d[1].executionId,d[2].executionId]})]){
+  const f=await workflowFixture(t,{mode:'builder-json-once',fallback:false,council:worded(synthesis)});
+  const j=await f.run();
+  assert.equal(rounds(j)[0].content.reason,'disagreement');assert.equal(j.events.some(e=>e.kind==='repair_plan_saved'),false);assert.equal(j.status,'awaiting_owner');
+ }
+});
+
+test('a reply that was only too long does not mark its worker unavailable for the agreed repair',async t=>{
+ const f=await workflowFixture(t,{mode:'length-twice',council:simulatedCouncil(),recovery:{roles:{builder:'deepseek',tester:'codex-personal',reviewer:'claude-code'},allowed:[],available:['codex-personal','claude-code']}});
+ const j=await f.run();
+ assert.equal(rounds(j)[0].content.outcome,'agreed');
+ assert.equal(j.status,'awaiting_owner',j.state.alert);
+ assert.equal(f.providerBodies.length,3);assert.equal(j.state.corrections,1);
+});
+
+test('an agreed plan is not discarded for being long or for naming supporters by agent',async t=>{
+ const council={reply(agent,packet){
+  if(packet.phase==='council_synthesis')return report({causeKey:packet.diagnoses[0].causeKey,fixKey:'reworded-by-synthesis',supports:packet.diagnoses.map(d=>d.agent),plan:'Return complete JSON. '+'Keep each reply small. '.repeat(70),why:'Both describe the same cause. '.repeat(50)});
+  return report({causeKey:'mixed-reply-'+agent,fixKey:'separate-replies-'+agent,cause:'The reply was invalid. '.repeat(80),fix:'Return one valid object.',confidence:'high'});
+ }};
+ const f=await workflowFixture(t,{mode:'builder-json-once',fallback:false,council});
+ const j=await f.run(),[round]=rounds(j);
+ assert.equal(round.content.outcome,'agreed');
+ assert.equal(round.content.diagnoses.length,3);
+ assert.ok(round.content.diagnoses.some(d=>d.causeKey===round.content.synthesis.plan.causeKey&&d.fixKey===round.content.synthesis.plan.fixKey));
+ assert.equal(j.status,'awaiting_owner');
+});
+
+test('a council diagnosis returned as a plain object is accepted',async t=>{
+ const base=simulatedCouncil();
+ const f=await workflowFixture(t,{mode:'builder-json-once',fallback:false,council:{reply(agent,packet){
+  const value=base.reply(agent,packet);
+  return agent==='deepseek'?JSON.parse(value.report):value;
+ }}});
+ const j=await f.run(),[round]=rounds(j);
+ assert.ok(round.content.diagnoses.some(d=>d.agent==='deepseek'));
+ assert.equal(j.status,'awaiting_owner');
+});
+
+test('a finished reply refused for a password in the code is corrected instead of pausing as unknown',async t=>{
+ const sample=['sample','value','123'].join('-'),add='export function add(a,b){return a+b;}';
+ const f=await workflowFixture(t,{fallback:false,council:{...simulatedCouncil(),implementation:n=>n===1?"export const staff={password:'"+sample+"'};"+add:add}});
+ const j=await f.run(),[round]=rounds(j);
+ const refused=j.executions.find(e=>e.phase==='builder');
+ assert.equal(refused.status,'failed');
+ assert.equal(round.content.outcome,'agreed');
+ assert.equal(j.status,'awaiting_owner',j.state.alert);
+ assert.equal(f.providerBodies.length,2);
+ // The refusal itself is unchanged: the refused text is never saved, and the Builder is told why.
+ assert.ok(!JSON.stringify(j).includes(sample));
+ assert.match(JSON.stringify(f.packets.filter(p=>p.phase==='builder').at(-1).problems),/password, key or token/);
 });

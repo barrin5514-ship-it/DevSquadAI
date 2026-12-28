@@ -37,7 +37,7 @@ export function chooseDevelopmentMethod(goal,paths,{hasContext=false}={}){
 
 const instructions={
  'bmad-style':{
-  builder:'Identify requirements and testable acceptance criteria. Break the implementation into steps and implement it now. In methodEvidence return requirements, acceptanceCriteria, and steps as short lists.',
+  builder:'Identify requirements and testable acceptance criteria. Break the implementation into small ordered steps, but in this reply write files for only the first step. Dev Squad saves it and asks for each later step separately, so never put the whole project in one reply. Keep each step to about 15,000 characters of files, and split anything larger into more steps. Each step must leave files that load without errors, and the last step must include the smoke test that contains mainCheck. In methodEvidence return requirements, acceptanceCriteria, and steps as short lists: at most 6 requirements, 6 criteria and 8 steps, each under 90 characters. Also return methodEvidence.blueprint before any code is judged: a list of {file, step, provides, purpose} for every file of the whole project. step is the number of the step that writes it, provides lists only the exact names other files may import from it, and purpose is a few words. Later steps are held to it.',
   tester:'Use the saved Builder acceptance criteria to write independent checks. Cover the requested behavior across the affected parts of the project.',
   reviewer:'Check the implementation and recorded test evidence against each saved acceptance criterion. Report gaps. Only the owner can accept the work.',
  },
@@ -52,15 +52,18 @@ const instructions={
   reviewer:'Verify the targeted change matches the request and has relevant passing evidence. Flag unrelated changes.',
  },
 };
-export const methodInstructions=(method,phase)=>instructions[method?.id]?.[phase];
+const savedPlanInstruction='The plan is already saved. If plan is present, write files for that plan item only. Otherwise fix only the listed problems. Keep to the blueprint. Return methodEvidence null, or only the fields that changed: mainCheck, dataBoundary, or blueprint with the corrected entries.';
+export const methodInstructions=(method,phase,{planSaved=false}={})=>planSaved&&method?.id==='bmad-style'&&phase==='builder'?savedPlanInstruction:instructions[method?.id]?.[phase];
 const invalid=message=>Object.assign(new ApiError(409,message),{code:'method_evidence_missing',stopped:true});
 const short=(value,max=240)=>typeof value==='string'&&value.trim()&&value.length<=max?value.trim():null;
 function items(values){
  if(!Array.isArray(values)||values.length<1||values.length>32||values.some(value=>!short(value)))throw invalid('The Builder did not supply a bounded list of requirements, acceptance criteria and implementation steps.');
  return values.map(value=>value.trim());
 }
-export function builderMethodEvidence(method,value){
+export function builderMethodEvidence(method,value,{planSaved=false}={}){
  if(method?.id==='bmad-style'){
+  // Once the plan is saved, a reply may update a single field without repeating it.
+  if(planSaved&&['requirements','acceptanceCriteria','steps'].some(key=>!Array.isArray(value?.[key])||!value[key].length))return null;
   const plan={requirements:items(value?.requirements),acceptanceCriteria:items(value?.acceptanceCriteria),steps:items(value?.steps)};
   if(Buffer.byteLength(JSON.stringify(plan))>2400)throw invalid('The Builder plan exceeds the handoff limit. Keep requirements, criteria and steps concise.');
   return plan;

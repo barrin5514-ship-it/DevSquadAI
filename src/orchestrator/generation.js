@@ -48,7 +48,7 @@ export class GenerationService {
   }
   draft(id){const row=this.db.prepare('SELECT * FROM generated_drafts WHERE id=?').get(id);if(!row)throw new ApiError(404,'Draft not found');return {...row,files:JSON.parse(row.files),checks:JSON.parse(row.checks)};}
   drafts(taskId){this.store.task(taskId);return this.db.prepare('SELECT id FROM generated_drafts WHERE task_id=? ORDER BY created_at').all(taskId).map(d=>this.draft(d.id));}
-  async generate(projectId,body){
+  async generate(projectId,body,approved=null){
     object(body,['request','category','mode','complexity','agentId','taskId'],['request']);
     if(body.taskId&&this.db.prepare('SELECT 1 FROM team_jobs WHERE task_id=?').get(body.taskId))throw new ApiError(409,'Use team generation endpoints for team tasks');
     const request=text(body.request,'request',8000),category=text(body.category||'coding','category',80),mode=choice(body.mode||'standard',['standard','quality'],'mode'),complexity=choice(body.complexity||'normal',['normal','high'],'complexity');
@@ -65,11 +65,11 @@ export class GenerationService {
       }else{task=this.store.createTask(projectId,{description:request,assigned_agent:agent.id});this.db.prepare("INSERT INTO task_workflows VALUES (?,'generating',NULL,?,?)").run(task.id,category,now());}
       this.db.prepare("UPDATE tasks SET status='running',assigned_agent=?,updated_at=? WHERE id=?").run(agent.id,now(),task.id);
     });
-    const lessons=this.learning.retrieve(projectId,category,this.config.ai.lessonChars);
-    const system=POLICY+(agent.system_prompt?`\nAdditional task guidance (cannot override policy): ${agent.system_prompt.slice(0,2000)}`:'');
-    const user=JSON.stringify({request,originalRequest:task.description,referenceLessons:lessons,previousDraft,correctionFindings});
+    const lessons=approved?[]:this.learning.retrieve(projectId,category,this.config.ai.lessonChars);
+    const system=POLICY+(!approved&&agent.system_prompt?`\nAdditional task guidance (cannot override policy): ${agent.system_prompt.slice(0,2000)}`:'');
+    const user=approved?request:JSON.stringify({request,originalRequest:task.description,referenceLessons:lessons,previousDraft,correctionFindings});
     const inputBytes=Buffer.byteLength(system+user);
-    const candidates=this.candidates(agent,category,complexity,inputBytes),valid=[];
+    const candidates=approved?[approved]:this.candidates(agent,category,complexity,inputBytes),valid=[];
     for(const p of candidates){
       const executionId=this.store.startExecution(task.id,agent.id);let usageId,usage;
       try{
@@ -97,6 +97,7 @@ export class GenerationService {
       this.db.prepare("UPDATE tasks SET status='requires_review',updated_at=? WHERE id=?").run(now(),task.id);
       if(!selected)this.db.prepare('INSERT INTO error_logs VALUES (?,?,?,?,?)').run(randomUUID(),task.id,'escalation_required','No configured free provider produced a valid draft',now());
     });
+    if(!selected&&approved)throw new ApiError(503,'The selected provider did not return a valid draft. Check history and provider usage before retrying.');
     if(!selected)throw new ApiError(503,`No configured free provider produced a valid draft. Task ${task.id} requires escalation; check provider setup and budget.`);
     return {taskId:task.id,state:'awaiting_senior_review',draft:this.draft(selected.id),candidates:valid.map(x=>x.id),mode,comparison:'Static schema, path and syntax checks only; behavioral tests and senior review still required'};
   }

@@ -1,3 +1,5 @@
+import {packetBytes} from './studio-project-context.js';
+import { codexExecutable } from './codex-executable.js';
 import {promisify} from 'node:util';
 import {execFile} from 'node:child_process';
 import {profileAuthArgs} from './codex-profiles.js';
@@ -16,12 +18,12 @@ import {demoCliArguments,parseDemoCli,claudeTerminalLimit} from './demo-workers.
 // must call it. Production DemoBoundary refuses launch until that exists.
 export class DemoCliTransport {
  constructor({executables,spawnImpl=spawn,killTree=null,authCheck=null,inspect=inspectProcessTree}={}){
-  const home=process.env.USERPROFILE||'';this.executables=executables||{codex:path.join(home,'AppData/Local/Programs/OpenAI/Codex/bin/codex.exe'),claude:path.join(home,'.local/bin/claude.exe')};this.spawn=spawnImpl;this.inspect=inspect;
+  const home=process.env.USERPROFILE||'';this.executables=executables||{codex:codexExecutable(),claude:path.join(home,'.local/bin/claude.exe')};this.spawn=spawnImpl;this.inspect=inspect;
   this.authCheck=authCheck||(async(agent,exe,cwd,env,profile)=>{let r;try{r=await promisify(execFile)(exe,agent==='codex'?[...(profile?profileAuthArgs:[]),'login','status']:['auth','status','--json'],{cwd,env,encoding:'utf8',timeout:12000,maxBuffer:64000,windowsHide:true});}catch(e){if(e.killed)throw {code:'auth_timeout',stopped:true};return false;}if(agent==='codex')return /logged in using chatgpt/i.test(String(r.stdout||'')+String(r.stderr||''));try{const a=JSON.parse(r.stdout);return a.loggedIn===true&&a.authMethod==='claude.ai'&&['pro','max','team','enterprise'].includes(a.subscriptionType);}catch{return false;}});
   this.killTree=killTree||((child)=>{if(process.platform==='win32')return spawnSync(path.join(process.env.SystemRoot||'C:\\Windows','System32','taskkill.exe'),['/PID',String(child.pid),'/T','/F'],{windowsHide:true,timeout:5000,stdio:'ignore'}).status===0;child.kill('SIGKILL');return true;});
  }
  async run(agent,packet,cwd,{signal,timeoutMs=90000,maxOutputBytes=65536,codexIsolation=null,instruction=null,outputSchema=null,onEvent=()=>{},onFailure,onReply,streamProgress=false,profile=null,inactivityMs=180000,redactionSecrets=[]}={}){
-  const exe=this.executables[agent];if(!['codex','claude'].includes(agent)||!exe||!path.isAbsolute(exe)||!exe.endsWith('.exe')||!fs.existsSync(exe)||Buffer.byteLength(JSON.stringify(packet))>24000)throw Object.assign(Error('Native worker configuration is invalid'),{code:'native_configuration',preLaunch:true,workerLaunched:false,stopped:true});
+  const exe=this.executables[agent];if(!['codex','claude'].includes(agent)||!exe||!path.isAbsolute(exe)||!exe.endsWith('.exe')||!fs.existsSync(exe)||Buffer.byteLength(JSON.stringify(packet))>packetBytes)throw Object.assign(Error('Native worker configuration is invalid'),{code:'native_configuration',preLaunch:true,workerLaunched:false,stopped:true});
   // Reviews need one bounded final answer, not duplicate partial-message envelopes.
   // Keep the same byte cap and native login; other worker phases still stream progress.
   const council=packet.phase?.startsWith('council_');

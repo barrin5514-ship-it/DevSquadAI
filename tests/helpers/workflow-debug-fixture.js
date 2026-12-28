@@ -45,7 +45,7 @@ export async function workflowFixture(t,{mode='normal',fallback=true,mediaOption
  const config=loadConfig({DATABASE_PATH:path.join(root,'db.sqlite'),WORKSPACE_DIR:path.join(root,'projects'),BACKUP_DIR:path.join(root,'backup'),DEEPSEEK_API_KEY:recovery?.paid===false?'':'LOCAL_FIXTURE',DEEPSEEK_MODEL:'deepseek-flash',DEEPSEEK_INPUT_USD_PER_MILLION:'0.3',DEEPSEEK_OUTPUT_USD_PER_MILLION:'1.2'});
  const app=createApp(config,{studioOptions:{workers,mediaOptions},fetchImpl:async(url,o)=>{
   if(url!=='https://api.deepseek.com/chat/completions'||o.method!=='POST')throw Error('Unexpected simulated provider request');
-  const frame=x=>'data: '+JSON.stringify(x)+'\n\n',length=mode==='length'||mode==='length-once'&&providerBodies.length===0||mode==='length-after-save'&&providerBodies.length===1;
+  const frame=x=>'data: '+JSON.stringify(x)+'\n\n',length=mode==='length'||mode==='length-twice'&&providerBodies.length<2||mode==='length-once'&&providerBodies.length===0||mode==='length-after-save'&&providerBodies.length===1;
   const body=JSON.parse(o.body),packet=JSON.parse(body.messages[1].content);
   if(packet.phase.startsWith('council_')){
    councilProviderBodies.push(body);
@@ -53,8 +53,8 @@ export async function workflowFixture(t,{mode='normal',fallback=true,mediaOption
    return new Response(frame({model:'deepseek-flash',choices:[{delta:{content:JSON.stringify(reply)},finish_reason:'stop'}],usage:{prompt_tokens:25,completion_tokens:15,total_tokens:40}})+'data: [DONE]\n\n');
   }
   providerBodies.push(body);
-  if(mode==='rate')return Response.json({error:{message:'LOCAL rate limit'}},{status:429});
-  if(council?.unavailableAfter&&providerBodies.length>council.unavailableAfter)return Response.json({error:{message:'LOCAL rate limit'}},{status:429});
+  if(mode==='rate')return Response.json({error:{message:'LOCAL rate limit'}},{status:429,headers:{'retry-after':'3600'}});
+  if(council?.unavailableAfter&&providerBodies.length>council.unavailableAfter)return Response.json({error:{message:'LOCAL rate limit'}},{status:429,headers:{'retry-after':'3600'}});
   const source=typeof council?.implementation==='function'?council.implementation(providerBodies.length):council?.implementation;
   const value={report:'SIMULATED DeepSeek Builder',files:[{path:'app.mjs',content:source??(mode==='length-after-save'&&packet.plan?implementation+' // '+packet.plan.id:implementation)},smoke,...(mode==='framed-builder'?[{path:'index.html',content:'<!doctype html><main>'+'a'.repeat(23800)+'</main>'}]:[])],methodEvidence:packet.developmentMethod?{...builderEvidence,...(mode==='length-after-save'?{requirements:['Working utility'],acceptanceCriteria:['Add numbers'],steps:['Initial utility','Refine utility']}: {})}:null};
   if(mode==='framed-builder'){
@@ -64,7 +64,7 @@ export async function workflowFixture(t,{mode='normal',fallback=true,mediaOption
    return new Response(parts.join(''));
   }
   if(mode==='wire-limit')return new Response(Array.from({length:9},()=>':'+'h'.repeat(1000000)+'\n\n').join(''));
-  return new Response(frame({model:'deepseek-flash',choices:[{delta:{content:mode==='builder-json'||mode==='builder-json-once'&&providerBodies.length===1||mode==='builder-json-four'&&providerBodies.length<=4?'not valid JSON':JSON.stringify(value)},finish_reason:length?'length':'stop'}],usage:{prompt_tokens:30,completion_tokens:length?8192:40,total_tokens:length?8222:70}})+(mode==='interrupted'?'':'data: [DONE]\n\n'));
+  return new Response(frame({model:'deepseek-flash',choices:[{delta:{content:mode==='builder-json'||mode==='builder-json-once'&&providerBodies.length===1||mode==='builder-json-three'&&providerBodies.length<=3?'not valid JSON':JSON.stringify(value)},finish_reason:length?'length':'stop'}],usage:{prompt_tokens:30,completion_tokens:length?8192:40,total_tokens:length?8222:70}})+(mode==='interrupted'?'':'data: [DONE]\n\n'));
  }});
  real=new StudioWorkers(app.team);const s=app.team.studio,project=s.project({name:'SIMULATED one-Send workflow'});
  s.roleManager.update(project.id,{version:0,roles:recovery?.roles||{builder:'deepseek',tester:council?.tester||(council?'codex-personal':'nemotron'),reviewer:'claude-code'}});

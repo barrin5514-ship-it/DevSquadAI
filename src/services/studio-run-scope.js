@@ -1,5 +1,6 @@
+import {directTeam,providerTeamTerms} from './direct-team.js';
 import {configuredTestScript} from './studio-test-plan.js';
-import {projectContextRounds} from './studio-project-context.js';
+import {projectContextRounds,packetBytes} from './studio-project-context.js';
 import {keyFingerprint} from './provider-verification.js';
 import {conversationContext} from './studio-conversations.js';
 import {nemotronId,nemotronModel,studioWorkerIds} from './nemotron-worker.js';
@@ -15,7 +16,7 @@ export class StudioRunScope {
  inputHash(j){const appliedInstructions=j.state.plan?.items.filter(item=>item.id.startsWith('instruction-')).map(({id,title,acceptance})=>({id,title,acceptance}));return hashText(JSON.stringify({...(appliedInstructions?.length?{appliedInstructions}:{}),goal:j.state.goal,context:conversationContext(this.s,j.id),problems:j.state.problems,...(j.state.developmentMethod?{developmentMethod:j.state.developmentMethod,...(j.state.developmentMethodGoal?{developmentMethodGoal:j.state.developmentMethodGoal}:{})}:{}),...(j.state.mediaInput?{mediaInput:j.state.mediaInput}:{})}));}
  termsHash(terms){
   const {settings,policy}=this.s.team.paid,c=this.s.team.config;
-  return hashText(JSON.stringify({paid:terms.paid,free:terms.free,maxCalls:terms.maxCalls,perRole:terms.perRole,...(terms.projectContextRounds!==undefined?{projectContextRounds:terms.projectContextRounds}:{}),...(terms.testCommand!==undefined?{testCommand:terms.testCommand}:{}),...(terms.testScriptHash!==undefined?{testScriptHash:terms.testScriptHash}:{}),timeoutMs:terms.timeoutMs,maxOutputBytes:terms.maxOutputBytes,...(terms.adaptiveBatches?{adaptiveBatches:true}:{}),limits:c.studioTimeouts,...(terms.council?{council:terms.council}:{}),...(terms.availabilityFallback?{availabilityFallback:true}:{}),...(terms.reviewOnly?{reviewOnly:true}:{}),...(terms.savedTestsOnly?{savedTestsOnly:true}:{}),...(terms.free?{freeKey:keyFingerprint(c.ai.providers.find(p=>p.id==='openrouter')?.key)}:{}),...(terms.paid?{model:settings.model,base:settings.base,key:keyFingerprint(settings.key),prices:[settings.inputPrice,settings.outputPrice],budgets:[policy.requestLimit,policy.dailyLimit,policy.totalLimit]}:{})}));
+  return hashText(JSON.stringify({...(terms.directTeam?{directTeam:terms.directTeam,providerKeys:Object.keys(terms.directTeam.models).map(id=>keyFingerprint(c.ai.providers.find(p=>p.id===id)?.key))}:{}),paid:terms.paid,free:terms.free,maxCalls:terms.maxCalls,perRole:terms.perRole,...(terms.projectContextRounds!==undefined?{projectContextRounds:terms.projectContextRounds}:{}),...(terms.testCommand!==undefined?{testCommand:terms.testCommand}:{}),...(terms.testScriptHash!==undefined?{testScriptHash:terms.testScriptHash}:{}),timeoutMs:terms.timeoutMs,maxOutputBytes:terms.maxOutputBytes,...(terms.adaptiveBatches?{adaptiveBatches:true}:{}),limits:c.studioTimeouts,...(terms.council?{council:terms.council}:{}),...(terms.availabilityFallback?{availabilityFallback:true}:{}),...(terms.reviewOnly?{reviewOnly:true}:{}),...(terms.savedTestsOnly?{savedTestsOnly:true}:{}),...(terms.free?{freeKey:keyFingerprint(c.ai.providers.find(p=>p.id==='openrouter')?.key)}:{}),...(terms.paid?{model:settings.model,base:settings.base,key:keyFingerprint(settings.key),prices:[settings.inputPrice,settings.outputPrice],budgets:[policy.requestLimit,policy.dailyLimit,policy.totalLimit]}:{})}));
  }
  preview(id){
   const s=this.s,j=s.get(id),root=s.root(j.project_id),project=s.team.store.project(j.project_id),roles=j.state.roles,agents=Object.values(roles),settings=s.team.paid.settings;
@@ -38,22 +39,27 @@ export class StudioRunScope {
   return {...proposal,proposalHash:hashText(JSON.stringify([proposal.projectId,id,proposal.rootHash,proposal.checkpointHash,proposal.inputHash,proposal.termsHash,roles]))};
  }
  // A normal Send binds the displayed configuration before any message or worker is saved.
- councilFor(j){const policy=this.s.failover.policy(j);return councilTerms(j.state.roles,policy.enabled?policy.allowedWorkers:[]);}
+ councilFor(j){if(directTeam(j.state.roles))return null;const policy=this.s.failover.policy(j);return councilTerms(j.state.roles,policy.enabled?policy.allowedWorkers:[]);}
  sendProposal(id,omitPath){
   const s=this.s,j=s.get(id),repo=s.root(j.project_id),project=s.team.store.project(j.project_id);
   const policy=s.failover.policy(j),agents=new Set([...Object.values(j.state.roles),...(policy.enabled?policy.allowedWorkers:[])]);
   const settings=s.team.paid.settings;
-  const paid=agents.has('deepseek')?{model:settings.model,maxOutput:32768,inputBytes:24000}:null;
+  const paid=agents.has('deepseek')?{model:settings.model,maxOutput:32768,inputBytes:packetBytes}:null;
   const free=agents.has(nemotronId)?{model:nemotronModel,maxOutput:2048,timeoutMs:60000}:null;
   const council=this.councilFor(j);
   const testCommand=s.projectTestCommand(j.project_id),testScriptHash=testCommand?hashText(JSON.stringify(configuredTestScript(repo))):null;
   const limits={paid,free,adaptiveBatches:true,maxCalls:3*agents.size+3*projectContextRounds,projectContextRounds,testCommand,testScriptHash,perRole:1,timeoutMs:300000,maxOutputBytes:65536,...(council?{council}:{})};
   const issues=[];
+  if(directTeam(j.state.roles)){
+   Object.assign(limits,{directTeam:providerTeamTerms(j.state.roles),maxCalls:3,adaptiveBatches:false,projectContextRounds:0});
+   const used=s.db.prepare('SELECT COALESCE(SUM(reserved),0) AS total FROM approved_project_drafts').get().total;
+   if(used+3*limits.directTeam.millis>698)issues.push('Insufficient shared allowance for three team calls.');
+  }
   if(j.status!=='ready'||j.state.executionMode==='builder-only'||j.state.runApproval||j.state.pendingRoles||s.executions.list(id).filter(e=>e.request_id===j.request_id).length)issues.push('Choose an unused team session with saved assignments.');
   if(!s.failover.scoped(j,policy)&&policy.enabled)issues.push('The saved fallback permission no longer matches this project.');
   try{s.roleManager.validate(j.state.roles,j.state.authors);s.service.verify(project.id,repo.root);s.projectsManager?.assertWrite(project.id);}catch(e){issues.push(e.message);}
   const promptBytes=Buffer.byteLength(j.state.goal,'utf8');if(promptBytes>24000)issues.push('This assignment is '+promptBytes.toLocaleString()+' bytes, above the current 24,000-byte team input budget. The full text remains saved; split the assignment at a plan boundary or attach a text brief instead of shortening it silently.');if(conversationContext(s,id).truncated)issues.push('The saved project context exceeds the worker input limit.');
-  const proposal={projectId:project.id,sessionId:id,project:project.name,task:j.state.goal,version:j.version,roles:j.state.roles,policy,limits,issues,...(policy.enabled&&!policy.legacy?{availabilityFallback:{paid:{model:settings.model,maxOutput:32768,inputBytes:24000},free:{model:nemotronModel,maxOutput:2048,timeoutMs:60000},maxCalls:3*workers.length+3*projectContextRounds}}:{}),rootHash:hashText(repo.root),checkpointHash:repo.fingerprint(omitPath)};
+  const proposal={projectId:project.id,sessionId:id,project:project.name,task:j.state.goal,version:j.version,roles:j.state.roles,policy,limits,issues,...(policy.enabled&&!policy.legacy?{availabilityFallback:{paid:{model:settings.model,maxOutput:32768,inputBytes:packetBytes},free:{model:nemotronModel,maxOutput:2048,timeoutMs:60000},maxCalls:3*workers.length+3*projectContextRounds}}:{}),rootHash:hashText(repo.root),checkpointHash:repo.fingerprint(omitPath)};
   return {...proposal,hash:hashText(JSON.stringify([proposal,this.inputHash(j),this.termsHash(limits),...(proposal.availabilityFallback?[this.termsHash({...limits,...proposal.availabilityFallback,availabilityFallback:true})]:[])]))};
  }
  authorizeSend(j,proposal,requestId,{repairCouncil=false,carry=null,availabilityFallback=false}={}){
@@ -91,7 +97,7 @@ export class StudioRunScope {
     if(p.reviewOnly&&(phase!=='reviewer'||agent!==this.authorizedRoles(j,p).reviewer))this.fail('This continuation authorizes only its assigned Reviewer; Builder, Tester and fallback are not authorized.');
     const calls=this.db.prepare("SELECT id,phase,agent,status FROM studio_executions WHERE chat_id=? AND request_id=? AND agent!='application-tests' AND phase NOT IN ('council_diagnosis','council_synthesis') ORDER BY rowid").all(j.id,p.requestId);
     const samePhase=calls.filter(c=>c.phase===phase),last=samePhase.at(-1);
-    const priorReads=samePhase.filter(c=>c.status==='context_requested').length;
+    const priorReads=samePhase.slice(samePhase.findLastIndex(c=>!['context_requested','tool_requested'].includes(c.status))+1).filter(c=>c.status==='context_requested').length; // read turns belong to the current step, not the whole run
     const mayTool=contextFrom&&p.mode==='team-send'&&last?.id===contextFrom&&last.agent===agent&&last.status==='tool_requested';const mayContinue=contextFrom&&p.mode==='team-send'&&last?.id===contextFrom&&last.agent===agent&&last.status==='context_requested'&&priorReads<=p.projectContextRounds||mayTool;
     const planNext=phase==='builder'&&j.state.plan&&!j.state.plan.complete&&j.state.plan.current>0&&last?.status==='completed'&&last.phase==='builder'&&last.agent===agent&&j.state.plan.items[j.state.plan.current-1]?.executionId===last.id;const answered=!j.state.ownerQuestion&&j.state.ownerAnswer?.executionId===last?.id&&last?.status==='owner_question'&&last.phase===phase&&last.agent===agent;const split=j.state.outputContinuation;const maySplit=p.adaptiveBatches&&split?.requestId===j.request_id&&split.phase===phase&&split.checkpointHash===checkpoint&&split.executionId===last?.id&&last.status==='failed';const mayStart=!contextFrom&&(!last||answered||p.mode==='team-send'&&last.status==='failed'&&samePhase.every(c=>c.agent!==agent&&['failed','context_requested'].includes(c.status))||planNext||maySplit||p.adaptiveBatches&&last.status==='failed'&&last.agent!==agent&&j.state.fallbackAttempt?.requestId===j.request_id&&j.state.fallbackAttempt.phase===phase&&j.state.fallbackAttempt.checkpoint===checkpoint);
     if(j.status!=='running'||hashText(root)!==p.rootHash||!(p.mode==='builder-only'?['builder']:roles).includes(phase)||agent!==this.authorizedRoles(j,p)[phase]||!workers.includes(agent)||(!p.adaptiveBatches||p.reviewOnly)&&calls.length>=p.maxCalls||!(mayContinue||mayStart))this.fail('This run has no remaining authorization for another '+phase+' call. Saved work, test failures and review findings are preserved; no extra agent was dispatched.');

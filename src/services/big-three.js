@@ -116,6 +116,6 @@ export class BigThreeCoordinator {
    return this.save(id,j.version,lease,'paused',{...j.state,blocker:'Bounded turn limit reached'},'paused');
   }finally{this.db.prepare('UPDATE shared_jobs SET lease=NULL WHERE id=? AND lease=?').run(id,lease);}
  }
- configuredSecrets(){return [...this.team.config.ai.providers.map(p=>p.key),this.team.config.handoff?.token||''];}
+ configuredSecrets(){return [...this.team.config.ai.providers.map(p=>p.key),this.team.config.handoff?.token||'',this.team.config.exaKey||''];}
  status(){return {focus:this.team.config.teamFocus==='big_three',defaultRoles,demoWorkers:this.team.demoWorkers?.status()||null,messenger:this.team.messenger?.status()||null,webhook:this.team.webhook?.status()||null,connections:this.team.hubConnections?.status()||null,liveExecutionEnabled:false,workers:workerOrder.map(id=>({id,family:family(id),status:id==='deepseek'?'Paid authorization required':'Secure connector/profile setup required'})),jobs:this.list()};}
 }

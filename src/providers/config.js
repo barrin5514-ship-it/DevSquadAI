@@ -35,7 +35,7 @@ export function aiConfig(env) {
       maxInputBytes: positive(`${prefix}_MAX_INPUT_BYTES`, 12000, 24000),
       inputPrice: price(`${prefix}_INPUT_USD_PER_MILLION`),
       outputPrice: price(`${prefix}_OUTPUT_USD_PER_MILLION`),
-      disabledReason:id==='cerebras'?'Cerebras has no renewing free API tier; trial/paid access disabled':id==='deepseek'?'Paid provider disabled; explicit per-request owner authorization required':null,
+      disabledReason:id==='mistral'&&process.env.DEVSQUAD_APPROVED_DRAFTS==='1'?'Mistral disabled by owner':id==='cerebras'?'Cerebras has no renewing free API tier; trial/paid access disabled':id==='deepseek'?'Paid provider disabled; explicit per-request owner authorization required':null,
       key: env[definition.keyEnv] || '' };
   });
   return {

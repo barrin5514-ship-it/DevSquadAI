@@ -10,3 +10,6 @@ backups/
 *.sqlite*
 *.log
 .npm-cache/
+
+pilot-prep/**/dist/
+pilot-prep/**/preview*.log

@@ -1,3 +1,4 @@
+import { codexExecutable } from './codex-executable.js';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {CliHello} from './cli-hello.js';
@@ -12,7 +13,7 @@ export class HubConnections {
   this.team=team;this.db=team.db;
   this.scope=options.helloGrantFile?new PaidHello(team,options.helloGrantFile):null;
   const user=process.env.USERPROFILE||'';
-  this.cli=options.cliHello||new CliHello({codex:process.env.CODEX_EXECUTABLE||path.join(user,'AppData/Local/Programs/OpenAI/Codex/bin/codex.exe'),claude:process.env.CLAUDE_EXECUTABLE||path.join(user,'.local/bin/claude.exe')});
+  this.cli=options.cliHello||new CliHello({codex:process.env.CODEX_EXECUTABLE||codexExecutable(),claude:process.env.CLAUDE_EXECUTABLE||path.join(user,'.local/bin/claude.exe')});
   this.db.prepare("UPDATE hub_connection_checks SET status='interrupted',updated_at=? WHERE status='running'").run(new Date().toISOString());
  }
  status(){const last=this.db.prepare('SELECT * FROM hub_connection_checks ORDER BY created_at DESC LIMIT 1').get();return {codexInstalled:this.cli.installed('codex'),claudeInstalled:this.cli.installed('claude'),deepseekConfigured:Boolean(this.team.paid.settings.key),deepseekModel:this.team.paid.settings.model,estimate:helloEstimate,last:last?{...last,result:JSON.parse(last.result)}:null};}

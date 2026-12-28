@@ -5,6 +5,11 @@ const text=(v,max=400)=>typeof v==='string'&&v.trim()&&v.length<=max?v.trim():nu
 const namedPass=(run,name)=>!!name&&run?.executed===true&&run.passed===true&&run.exitCode===0&&run.count>0&&run.names?.some(test=>test.name===name&&test.passed===true&&!test.skipped);
 const namedCheck=(run,text)=>{const reported=[...(run?.names||[]).map(test=>typeof test==='string'?{name:test,passed:true}:test),...(run?.outputExcerpt||[]).flatMap(record=>String(record.stdout||'').split(/\r?\n/).flatMap(line=>{const match=/^ok\s+\d+\s+-\s+(.+?)\s*$/.exec(line);return match?[{name:match[1].trim(),passed:true}]:[]}))].filter((test,index,all)=>all.findIndex(other=>other.name===test.name)===index);if(!text){const main=reported.filter(test=>/^maincheck\b/i.test(test.name));return main.length===1?main[0]:null;}const exact=reported.find(test=>test.name===text);if(exact)return exact;const embedded=reported.filter(test=>text.includes(test.name));return embedded.length===1?embedded[0]:null;};
 
+export function namedChecks(evidence){
+ const mainCheck=text(evidence?.mainCheck,240),dataBoundary=text(evidence?.dataBoundary);
+ return {...(mainCheck?{mainCheck}:{}),...(dataBoundary?{dataBoundary}:{})};
+}
+
 export function verificationRequirements(method,goal,files,evidence,prior){
  if(!method)return null;
  const security=prior?.security===true||evidence?.securityRelevant===true||sensitive.test(goal)||files.some(file=>sensitive.test(file.path.replace(/[_.-]/g,' ')));

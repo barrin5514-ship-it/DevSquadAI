@@ -240,6 +240,13 @@ test('an unknown worker outcome never exposes a retry action even after local pr
  vm.runInContext('window.workspaceConversation.updateActivity(value)',f.context);
  assert.doesNotMatch(f.main.textContent,/Retry Tester stage/);assert.match(f.main.textContent,/Worker outcome is unknown/);assert.equal(f.calls.length,0);
 });
+test('a repeating problem is named on the pause banner',()=>{
+ const f=fixture({status:'paused'});
+ f.context.value={id:'c',status:'paused',version:3,state:{phase:'tester',roles:{tester:'codex-personal'},alert:'STUCK: the same problem came back after 3 repairs. Work is paused and your files are saved.'},events:[],executions:[]};
+ vm.runInContext('window.workspaceConversation.updateActivity(value)',f.context);
+ assert.match(f.main.querySelector('.chat-notice').children[0].textContent,/^Stuck: the same problem came back after 3 repairs/);
+});
+
 // The progress card: one run is told as a few steps, with every saved event kept underneath.
 const at=seconds=>new Date(Date.UTC(2026,0,1,0,0,seconds)).toISOString();
 const run=(...rows)=>rows.map(([kind,content={},agent],i)=>({id:i+1,kind,content,agent,created_at:at(i*10)}));

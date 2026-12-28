@@ -26,10 +26,17 @@ export function assertIndependentPhase(studio, job, phase, agent) {
 }
 
 export function independentTestFiles(repo, files, tester, executionId, prior=null) {
+  // After a repair the same Tester may keep its own tests. They run again on
+  // the new code, so they must still be exactly the files it wrote.
+  const own=!!prior && workerFamily(prior.tester)===workerFamily(tester); // two logins, one AI
+  if (!files.length && own && prior.files?.length) {
+    const saved=new Map(repo.fileHashes());
+    if (prior.files.every(f=>saved.get(f.path)===f.hash)) return {tester, executionId, files:prior.files};
+  }
   if (!files.length) throw new ApiError(409, 'The Tester supplied no independent tests. Builder-authored tests cannot satisfy this gate.');
   if (files.some(f => !/\.test\.[cm]?js$/.test(f.path)))
     throw new ApiError(409, 'The tester may add independent test files, not change the implementation');
-  const changed = repo.changes(files).filter(f => f.before !== f.after || prior?.tester===tester && prior.files.some(old=>old.path===f.path&&old.hash===f.after));
+  const changed = repo.changes(files).filter(f => f.before !== f.after || own && prior.files.some(old=>old.path===f.path&&old.hash===f.after));
   if (!changed.length) throw new ApiError(409, 'The Tester supplied no new or changed independent tests. Unchanged Builder tests are insufficient.');
   return {tester, executionId, files: changed.map(f => ({path:f.path, hash:f.after}))};
 }

@@ -36,9 +36,9 @@ export function createApp(config, options = {}) {
     const listen=app.listen.bind(app);app.listen=(...args)=>{const server=listen(...args);server.once('close',()=>{team.preview.close();team.fileActions.close();});return server;};
     const access=dashboardAccess(),parseJSON=express.json({limit:'1mb'}),legacy=controllers(store,service,config);
     app.disable('x-powered-by');
-    app.use('/api/console',parseJSON,consoleRoutes(team,service,access));
+    app.use('/api/console',parseJSON,consoleRoutes(team,service,access,ai,options.fetchImpl));
     app.use('/api/team',access.local,access.requireToken,parseJSON,teamRoutes(team));
-    app.use('/api/ask',access.local,access.requireToken,parseJSON,askRoutes(options.fetchImpl));
+    app.use('/api/ask',access.local,access.requireToken,parseJSON,askRoutes(options.fetchImpl,config.exaKey));
     app.get('/ask',(req,res)=>res.set('Content-Security-Policy',"default-src 'self'; img-src 'self' https:; frame-ancestors 'none'").sendFile(fileURLToPath(new URL('./dashboard/ask.html',import.meta.url))));
     app.get('/ask.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask.js',import.meta.url))));
     app.get('/ask.css',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask.css',import.meta.url))));

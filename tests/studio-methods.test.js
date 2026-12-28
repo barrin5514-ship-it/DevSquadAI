@@ -36,7 +36,7 @@ function fixture(t,{failTester=false,pauseTester=false,blocked=false,omitPlan=fa
    if(packet.phase==='tester'){
     if(failTester&&calls.filter(c=>c.packet.phase==='tester').length===1)throw {code:'usage_limit',stopped:true};
     if(pauseTester&&calls.filter(c=>c.packet.phase==='tester').length===1)throw {code:'worker_error',stopped:true};
-    return {report:'Simulation independent Tester',files:[{path:'app.test.mjs',content:'// independent fixture'}],methodEvidence:{testPlan:'Check the original requirements independently.',regressionTest:method==='debugging'?'rejects invalid discount':null,failureCheck:'rejects invalid discount',securityCheck:missingOnce&&calls.filter(c=>c.packet.phase==='tester').length===1?null:'denies another account'}};
+    return {report:'Simulation independent Tester',files:[{path:'app.test.mjs',content:'// independent fixture'}],methodEvidence:{testPlan:'Check the original requirements independently.',regressionTest:method==='debugging'?'rejects invalid discount':null,failureCheck:'rejects invalid discount',securityCheck:missingOnce&&calls.filter(c=>c.packet.phase==='tester').length<=2?null:'denies another account'}};
    }
    const finding=missingOnce&&!alwaysApprove&&calls.filter(c=>c.packet.phase==='reviewer').length===1?'Add and run an independent check that another account cannot read private data.':null;
    return {report:'Simulation Reviewer',files:[],review:{...packet.reviewBinding,decision:finding?'changes_requested':'approved',summary:'Inspected saved implementation and actual test evidence.',findings:finding?[finding]:[]}};

@@ -40,6 +40,13 @@ export function completedCliReply(agent,raw,{singleFinal=false}={}){
  return {text,usage};
 }
 
+// The summary is only a note for people. Finished files are never thrown away
+// because it is missing, blank or in another shape.
+export function readableReport(report){
+ if(typeof report==='string'&&report.trim())return report;
+ return report&&typeof report==='object'?JSON.stringify(report).slice(0,6000):'The worker gave no summary of this step.';
+}
+
 export function parseDemoCli(agent,raw,maxOutputBytes=65536,{singleFinal=false,allowContext=false,allowMethod=false,onFailure,onReply}={}){
  if(Buffer.byteLength(raw)>maxOutputBytes)deny('Worker output exceeded its approved output limit');
  const {text,usage}=completedCliReply(agent,raw,{singleFinal});
@@ -48,6 +55,9 @@ export function parseDemoCli(agent,raw,maxOutputBytes=65536,{singleFinal=false,a
  try{
    const fenced=/^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```$/i.exec(String(text||'').trim());
    data=JSON.parse(fenced?fenced[1].trim():text);
+  // Workers are told these fields exist. An empty one asks for nothing.
+  if(allowContext&&data&&typeof data==='object')for(const key of ['ownerQuestion','toolRequests'])if(data[key]===null||Array.isArray(data[key])&&!data[key].length)delete data[key];
+  if(allowContext&&Array.isArray(data?.files))data.report=readableReport(data.report);
   const keys=Object.keys(data||{}).filter(key=>!(allowContext&&key==='contextRequests'||allowMethod&&key==='methodEvidence')).sort().join(',');
   if(!data||!['files,report','files,report,review'].includes(keys)||typeof data.report!=='string'||!data.report.trim()||data.report.length>6000||!Array.isArray(data.files))deny('Worker result does not match the demo contract');
  }catch(error){onFailure?.(text,error,safeUsage);throw error;}

@@ -22,7 +22,7 @@ function readable(studio,projectId,relative){
  if(!supported.test(relative))throw new ApiError(415,'Only supported text and code files can be opened');
  if(!fs.existsSync(target)||!fs.statSync(target).isFile())throw new ApiError(404,'Project file not found');
  if(fs.statSync(target).size>limit)throw new ApiError(413,'This file is larger than the 128 KB viewer limit');
- const content=fs.readFileSync(target,'utf8');if(content.includes('\0'))throw new ApiError(415,'Binary files cannot be displayed as code');
+ const content=fs.readFileSync(target,'utf8');if(content.includes('\0')||(content.match(/\uFFFD/g)||[]).length>content.length/20)throw new ApiError(415,'Binary files cannot be displayed as code');
  return safe(studio,{path:relative,content,hash:hashText(content),summary:explain(relative,content)});
 }
 export function explain(relative,content){
@@ -62,7 +62,7 @@ export function fileTree(studio,projectId){
  const visit=(relative='')=>{for(const entry of fs.readdirSync(relative?repo.resolve(relative):repo.root,{withFileTypes:true})){if(entries.length>=2000){truncated=true;return;}const file=relative?relative+'/'+entry.name:entry.name;try{repo.resolve(file);}catch{continue;}if(entry.isDirectory()){entries.push({path:file,type:'directory'});visit(file);}else if(entry.isFile())entries.push({path:file,type:'file',supported:supported.test(file)});}};
  visit();return safe(studio,{entries,truncated,repository:repository(studio,projectId)});
 }
-export function projectFile(studio,projectId,relative){return readable(studio,projectId,relative);}
+export function projectFile(studio,projectId,relative){if(typeof relative!=='string'||!relative)throw new ApiError(400,'Choose a file to open first.');return readable(studio,projectId,relative);}
 export function revision(studio,chatId,id){
  const chat=studio.get(chatId),row=studio.db.prepare('SELECT * FROM studio_revisions WHERE id=? AND chat_id=?').get(id,chat.id);if(!row)throw new ApiError(404,'Revision does not belong to this session');studio.root(chat.project_id).resolve(row.relative_path);
  if(Buffer.byteLength(row.next_content)>limit||row.previous_content!==null&&Buffer.byteLength(row.previous_content)>limit)throw new ApiError(413,'This revision exceeds the 128 KB comparison limit');

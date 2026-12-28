@@ -34,7 +34,7 @@ export function testPlan(repo,{testFiles=null,testCommand=null}={}){
   if(typeof script!=='string'||script.length>2000)return {blocked:'The test script is invalid; no command was executed.'};
   const words=script.trim().split(/\s+/);
   if(words[0]!=='node'||words[1]!=='--test')return {blocked:'This project requests a test framework or shell command without an approved isolated adapter. Jest/jsdom and dependencies are not installed automatically. Use compatible node:test tests or explicitly authorize a framework adapter.'};
-  const flags=new Set(['--test-reporter=tap','--test-concurrency=1','--test-isolation=none']);
+  const flags=new Set(['--test-reporter=tap','--test-concurrency=1','--test-isolation=none','--test-force-exit']);
   const paths=words.slice(2).filter(w=>!flags.has(w));
   if(paths.some(p=>!tests.includes(p)))return {blocked:'The npm test script contains unsupported flags, patterns or paths; no shell or dependency installation was attempted.'};
   if(paths.length)tests.splice(0,tests.length,...new Set(paths));
@@ -42,5 +42,7 @@ export function testPlan(repo,{testFiles=null,testCommand=null}={}){
  if(testFiles){if(!Array.isArray(testFiles)||!testFiles.length||testFiles.some(p=>!tests.includes(p)))return {blocked:'The independent Tester files are missing or excluded by the declared test command.'};tests.splice(0,tests.length,...new Set(testFiles));}
  if(npm&&!testFiles)return {npm:{manifest:pkg},source:'owner-configured npm test',tests:[]};
  if(!tests.length)return {blocked:'No supported JavaScript test files were supplied. No independent tests ran.'};
- return {framework:'node:test',source:npm?'independent Tester files':script?'validated npm test script (direct Node, no npm lifecycle hooks)':'detected Node test files',...(npm?{npm:{manifest:pkg}}:{}),tests,command:['--preserve-symlinks','--preserve-symlinks-main','--test','--test-reporter=tap','--test-isolation=none','--test-concurrency=1',...tests]};
+ // A test that leaves the app running, or waits forever, must still report why it
+ // failed instead of using up the whole time limit in silence.
+ return {framework:'node:test',source:npm?'independent Tester files':script?'validated npm test script (direct Node, no npm lifecycle hooks)':'detected Node test files',...(npm?{npm:{manifest:pkg}}:{}),tests,command:['--preserve-symlinks','--preserve-symlinks-main','--test','--test-reporter=tap','--test-isolation=none','--test-concurrency=1','--test-force-exit','--test-timeout=20000',...tests]};
 }

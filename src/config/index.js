@@ -17,6 +17,9 @@ export function loadConfig(env = process.env) {
   config.teamFocus = env.TEAM_FOCUS === 'big_three' ? 'big_three' : 'legacy';
   // This token is for one fixed read-only handoff endpoint, not code pushes.
   config.handoff = {token:env.GITHUB_HANDOFF_TOKEN||'',readOnlyConfirmed:env.GITHUB_HANDOFF_READONLY_CONFIRMED==='true'};
+  // Optional. The Ask page searches without it, at a lower limit.
+  config.exaKey = (env.EXA_API_KEY||'').trim();
+  if (config.exaKey && !/^[\x21-\x7e]{8,200}$/.test(config.exaKey)) throw new Error('Invalid configuration: EXA_API_KEY');
   // Keep the retired callback token available to redact legacy credentials.
   config.studioZapier = {callbackToken: env.STUDIO_ZAPIER_CALLBACK_TOKEN || ''};
   return Object.freeze(config);

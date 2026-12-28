@@ -2,10 +2,15 @@ import {createHash} from 'node:crypto';
 import {safeWorkspaceContent} from './workspace-inspection.js';
 
 export const projectContextRounds=2;
-const mapBytes=3200, initialBytes=6200, resultBytes=5600;
+// Packets reach every worker by stdin or request body, so no command-line limit applies.
+export const packetBytes=128000;
+const mapBytes=6400, initialBytes=48000, resultBytes=20000, outlineBytes=6000;
 const readLimit=128*1024, searchBytes=512*1024, searchFiles=80;
 const supported=name=>/\.(?:[cm]?js|jsx|tsx?|json|md|txt|html|css|scss|py|go|rs|ya?ml|toml|xml|sql|vue|svelte)$/i.test(name)||/(?:^|\/)(?:readme|license|dockerfile|makefile)$/i.test(name);
 const privatePath=name=>/^references(?:\/|$)|(?:^|\/)AGENTS(?:\.override)?\.md$/i.test(name);
+// Working code goes first; long notes must not push it out of the excerpt.
+const prose=name=>/\.(?:md|txt)$/i.test(name)||/(?:^|\/)(?:readme|license)/i.test(name);
+const unique=values=>[...new Set(values)].slice(0,40);
 const fail=message=>Object.assign(Error(message),{code:'project_context_limit',stopped:true});
 const bytes=value=>Buffer.byteLength(JSON.stringify(value));
 const offsetOf=(value,max)=>Number.isSafeInteger(value)&&value>=0&&value<=max;
@@ -14,12 +19,13 @@ const offsetOf=(value,max)=>Number.isSafeInteger(value)&&value>=0&&value<=max;
 // limit. The full test log remains in the durable execution evidence.
 export function boundedProjectPacket(packet){
  if(!packet.projectContext)return packet;
- if(bytes(packet)<=24000)return packet;
+ if(bytes(packet)<=packetBytes)return packet;
  const test=packet.testResults;
  const log=value=>typeof value==='string'?value.slice(0,1100):value;
- const result={...packet,files:[],contextTruncated:true};
+ const result={...packet,files:[...packet.files],contextTruncated:true};
  if(test)result.testResults={...test,stdout:log(test.stdout),stderr:log(test.stderr),output:log(test.output),failures:test.failures?.slice(0,6).map(log),names:test.names?.slice(0,8),...(test.projectSuite?{projectSuite:{...test.projectSuite,stdout:log(test.projectSuite.stdout),stderr:log(test.projectSuite.stderr)}}:{})};
- if(bytes(result)>24000)throw fail('The requested project excerpts and saved evidence exceed the worker packet limit. Narrow the task or request fewer excerpts.');
+ while(result.files.length&&bytes(result)>packetBytes)result.files.pop();
+ if(bytes(result)>packetBytes)throw fail('The requested project excerpts and saved evidence exceed the worker packet limit. Narrow the task or request fewer excerpts.');
  return result;
 }
 
@@ -63,14 +69,25 @@ export class StudioProjectContext {
    if(pathBytes>mapBytes)break;
    paths.push(name);
   }
-  for(const name of this.paths.slice(0,32)){
+  const outline=[];let outlined=0;
+  for(const name of [...this.paths].sort((a,b)=>prose(a)-prose(b)).slice(0,200)){
    let file;
    try{file={path:name,content:this.text(name).content};}catch{continue;}
-   fileBytes+=bytes(file)+1;
-   if(fileBytes>initialBytes)break;
-   files.push(file);
+   const size=bytes(file)+1;
+   if(fileBytes+size<=initialBytes){fileBytes+=size;files.push(file);continue;}
+   const entry=this.describe(file);
+   if(entry&&outlined+bytes(entry)<=outlineBytes){outlined+=bytes(entry)+1;outline.push(entry);}
   }
-  return {files,contextTruncated:files.length<this.paths.length,projectContext:{paths,totalFiles:this.paths.length,roundsRemaining,readLimitBytes:readLimit}};
+  return {files,contextTruncated:files.length<this.paths.length,projectContext:{paths,...(outline.length?{outline}:{}),totalFiles:this.paths.length,roundsRemaining,readLimitBytes:readLimit}};
+ }
+ // What a file offers to the rest of the project, for files too big to include.
+ describe({path:name,content}){
+  const exports=unique([...content.matchAll(/^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let|var)\s+(\w+)/gm)].map(m=>m[1])
+   .concat([...content.matchAll(/^\s*export\s*\{([^}]*)\}/gm)].flatMap(m=>m[1].split(',').map(part=>part.trim().split(/\s+as\s+/).at(-1)).filter(Boolean)))
+   .concat([...content.matchAll(/^\s*module\.exports\s*=\s*\{([^}]*)\}/gm)].flatMap(m=>m[1].split(',').map(part=>/^\s*(\w+)/.exec(part)?.[1]).filter(Boolean)))
+   .concat([...content.matchAll(/^\s*(?:module\.)?exports\.(\w+)\s*=/gm)].map(m=>m[1])));
+  const routes=unique([...content.matchAll(/['"`](\/(?:api|auth)[\w/:.-]{0,80})/g)].map(m=>m[1]));
+  return exports.length||routes.length?{path:name,exports,routes}:null;
  }
  search(query,offset){
   const matches=[],needle=query.toLowerCase();

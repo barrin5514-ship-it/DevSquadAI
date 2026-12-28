@@ -22,7 +22,7 @@ If your managed Windows machine uses a system certificate authority, Node may ne
 
 Open http://127.0.0.1:3000/ask, or choose Ask in the sidebar, for plain questions. It uses the Ollama models `my-ai-fast` or `my-ai` on this computer, so it is free and works offline. Ollama must be running. Ask has no tools and no access to projects or files, never calls a paid provider, and never starts a Studio worker. Chats are saved in the browser, not in the Dev Squad database. Use the Workspace (Build) for project work.
 
-Tick **Search the web** (off by default) to answer from live pages, with links. Ask for pictures or videos and they are shown too; videos open on YouTube. Dev Squad sends the search words to the free Exa and Parallel services, without an account or key. A follow-up question may include names from the chat. Pictures load from their own websites. If no search works, Ask says so instead of guessing.
+Tick **Search the web** (off by default) to answer from live pages, with links. Ask for pictures or videos and they are shown too; videos open on YouTube. Dev Squad sends the search words to the free Exa and Parallel services, without an account or key. A follow-up question may include names from the chat. Pictures load from their own websites. If no search works, Ask says so instead of guessing. For a higher limit, put a free Exa key in `.env` as `EXA_API_KEY` and restart. It is sent only to Exa.
 
 ## Configuration
 
@@ -78,6 +78,18 @@ On an ordinary team Send, the Builder, Tester, and Reviewer get a compact projec
 To run an existing Node project's suite, open **Projects → Options for your project → Edit project**, choose **npm test** under **Test command**, and save. Studio binds the saved choice and the package's test script at Send. The Windows runner copies source and already-installed dependencies into its isolated workspace, runs `npm test` offline, then runs the Tester’s independent Node checks. The run reaches owner review only with fresh passing evidence for that revision. The Tests panel shows the saved command result and the independent checks.
 
 Install required dependencies yourself in the selected project before starting. The runner supports the root package's `npm test` with regular files in `node_modules`. It skips pretest/posttest hooks and does not install packages. Linked dependencies, suites that need network services, and suites that change the isolated inputs can be blocked. The copy limits are 20 MB of source and 160 MB of installed dependencies.
+
+### Automatic development method
+
+An ordinary Send records the selected method and why. A reported defect takes the **Systematic debugging** route. A substantial build spanning several areas takes the **BMAD-style** route. Small changes and clear tasks without a strong signal use **Lightweight build-and-test**. For mixed requests, an explicitly named primary goal takes priority, followed by the first stated goal when none is named. A message such as “Fix it” without earlier details or a reference asks what should change and dispatches no worker. Retries, fallback and correction turns retain the method. A new task after review gets a new selection.
+
+BMAD-style covers requirements, acceptance criteria, implementation steps and their handoff to Tester and Reviewer. Studio provides those steps directly. The debugging route records the Builder's reproduction steps and provisional cause. When feasible, Studio runs the Tester's named independent regression against an isolated copy with the Builder's saved pre-fix files restored. It compares that result with the tests of the saved fix. A blocked or inconclusive comparison stays provisional in the review evidence. Lightweight work uses the usual Builder, Tester and Reviewer turns without a planning stage. All three routes still require fresh independent test evidence and final owner acceptance.
+
+### Local handoffs and verification
+
+Studio saves handoffs in the local database. A restart can continue an unchanged handoff when the saved execution and Send permission show the next role was never dispatched. An ambiguous dispatch or earlier external delivery pauses for inspection and a safe local retry. The old Zapier callback is retired for Studio.
+
+New runs ask the Builder for a named main-workflow smoke check and ask the independent Tester to check a failure case. All new method-routed runs require the named main-workflow and failure checks to pass. For boundary work, the Tester also runs a distinct access-denial check using disposable data. The Reviewer receives the recorded test output and revision evidence. A missing required check blocks owner acceptance even if the Reviewer approves. The owner-configured project suite still runs under the existing test isolation.
 
 ## Backup and restore
 
@@ -153,3 +165,9 @@ Durable hashed checkpoints, explicit free-provider fallback consent, category-ba
 ## Current AI team
 
 Developers: Groq (primary), Poolside Laguna (development/testing), MiniMax (development/debugging). DeepSeek is the Senior Developer and sole lead independent reviewer. Paid usage stays disabled until configured and individually authorized; a paused review is never reported as approval. Claude/Codex manual integrations are retired from the active application and preserved only in audit history. See SENIOR_REVIEW_WORKFLOW.md for the new flow and its self-review/billing limits.
+
+For a static project, open **Live preview** and click **Open in Preview**. Dev Squad uses the optional project-relative `devSquad.previewEntry` setting in `package.json`, then falls back to `index.html` or the sole eligible HTML file. If several eligible files remain, choose one in the preview panel. Use **Authorize application server** for an already-running local app.
+
+Normal Studio Send requests up to 32,768 output tokens for DeepSeek. This is a per-response request value, not a job or spending cap. Explicit bounded approvals and council calls retain their own terms. DeepSeek documents max_tokens as a per-response upper bound and reports length when the response is cut off. See https://api-docs.deepseek.com/api/create-chat-completion/ and https://api-docs.deepseek.com/api/list-models/.
+
+On confirmed truncation, Studio discards the unfinished response and makes one smaller continuation attempt per role, provider and unchanged checkpoint. It uses the original requirements and method. A second cutoff at that checkpoint follows the existing fallback policy. A response with unknown completion or usage is not replayed. Workspace claims, role independence, fresh tests, final owner review, provider limits and bounded input, capture and execution time remain in force.

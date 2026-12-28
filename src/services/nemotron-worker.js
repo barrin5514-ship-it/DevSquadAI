@@ -1,3 +1,4 @@
+import {direct,directModels,teamLimit} from './direct-team.js';
 import {replyEvidence} from './studio-failure-evidence.js';
 import fs from 'node:fs';
 import {ProviderAdapter} from '../providers/adapter.js';
@@ -6,7 +7,7 @@ import {hashText} from './project-files.js';
 
 export const nemotronId='nemotron';
 export const nemotronModel='nvidia/nemotron-3.5-super-vl:free';
-export const studioWorkerIds=['deepseek','codex-personal','codex-school','claude-code',nemotronId];
+export const studioWorkerIds=['deepseek','codex-personal','codex-school','claude-code',nemotronId,...Object.keys(directModels).filter(direct)];
 const schema=JSON.parse(fs.readFileSync(new URL('./studio-worker.schema.json',import.meta.url),'utf8'));
 const failure=(code,message,extra={})=>Object.assign(Error(message),{code,stopped:true,...extra});
 const zero=m=>m?.pricing&&m.pricing.prompt!==undefined&&m.pricing.completion!==undefined&&Object.values(m.pricing).every(v=>['number','string'].includes(typeof v)&&String(v).trim()!==''&&Number(v)===0);
@@ -36,8 +37,8 @@ export class NemotronWorker {
   }catch(e){return save({available:false,reason:e.httpStatus?'Free-route/account check failed: HTTP '+e.httpStatus+'.':'Free-route/account check could not complete. No generation sent.'});}
  }
  // This check is repeated after preflight: a quote never grants permission.
- assertAuthorized(packet,root,execution){const s=this.team.studio,j=s.get(execution.chatId),scope=s.runScope.check(j,j.request_id),e=s.executions.get(execution.executionId),terms=scope?.free;
-  if(!scope||!terms||terms.model!==nemotronModel||terms.maxOutput!==2048||terms.timeoutMs!==60000||s.runScope.authorizedRoles(j,scope)[packet.phase]!==nemotronId||j.project_id!==packet.projectId||j.id!==packet.chatId||j.state.phase!==packet.phase||e.chat_id!==j.id||e.agent!==nemotronId||e.phase!==packet.phase||e.status!=='starting'||e.request_id!==j.request_id||e.checkpoint_hash!==s.root(j.project_id).fingerprint()||hashText(root)!==scope.rootHash||j.status!=='running')throw failure('run_scope_limit','Nemotron requires the exact bounded task, role, folder, model and unused execution approval.');
+ assertAuthorized(packet,root,execution,agent=nemotronId){const s=this.team.studio,j=s.get(execution.chatId),scope=s.runScope.check(j,j.request_id),e=s.executions.get(execution.executionId),terms=direct(agent)?scope?.directTeam:scope?.free;
+  if(!scope||!terms||(direct(agent)?terms.models?.[agent]!==directModels[agent]||terms.output!==teamLimit.output:terms.model!==nemotronModel||terms.maxOutput!==2048||terms.timeoutMs!==60000)||s.runScope.authorizedRoles(j,scope)[packet.phase]!==agent||j.project_id!==packet.projectId||j.id!==packet.chatId||j.state.phase!==packet.phase||e.chat_id!==j.id||e.agent!==agent||e.phase!==packet.phase||e.status!=='starting'||e.request_id!==j.request_id||e.checkpoint_hash!==s.root(j.project_id).fingerprint()||hashText(root)!==scope.rootHash||j.status!=='running')throw failure('run_scope_limit','Nemotron requires the exact bounded task, role, folder, model and unused execution approval.');
   const repo=s.root(j.project_id);if(packet.goal!==j.state.goal||['builder','tester','reviewer'].some(role=>packet.actualRoles?.[role]!==s.runScope.authorizedRoles(j,scope)[role])||(execution.contextPacketHash?scope.projectContextRounds<1||execution.contextPacketHash!==hashText(JSON.stringify(packet)):JSON.stringify(packet.files)!==JSON.stringify(repo.snapshot(24000).files)))throw failure('run_scope_limit','Packet requirements, assignments or guarded files changed.');
   if(packet.phase==='reviewer'&&(packet.reviewBinding?.draftId!==j.id+':'+repo.fingerprint()||packet.reviewBinding?.artifactHash!==repo.fingerprint()||packet.reviewBinding?.testEvidenceHash!==hashText(JSON.stringify(j.state.tests))||packet.reviewBinding?.reviewerExecutedTests!==false))throw failure('run_scope_limit','Review packet is not bound to the current saved artifacts and evidence.');
   return scope;

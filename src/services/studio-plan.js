@@ -20,6 +20,12 @@ export function completePlanItem(plan,{checkpointHash,executionId}={}){
  const current=plan.current+1,complete=current>=items.length;
  return {...plan,items,current,complete,updatedAt:new Date().toISOString(),planHash:hashText(JSON.stringify(items))};
 }
+// A correction to a saved item belongs to that item, so later checks compare
+// against the corrected files and the turn that wrote them.
+export function correctPlanItem(plan,{checkpointHash,executionId}){
+ if(!plan||!plan.current)return plan;
+ return {...plan,items:plan.items.map((entry,index)=>index===plan.current-1?{...entry,checkpointHash,executionId}:entry)};
+}
 export function planState(plan){
  if(!plan)return null;
  const item=currentPlanItem(plan);

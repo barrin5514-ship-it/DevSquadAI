@@ -1,0 +1,2685 @@
+[
+ {
+  "id": "R2-001",
+  "title": "fenced then no files",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "fenced",
+    "noFiles"
+   ]
+  }
+ },
+ {
+  "id": "R2-002",
+  "title": "noFiles then filesMissing",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "noFiles",
+    "filesMissing"
+   ]
+  }
+ },
+ {
+  "id": "R2-003",
+  "title": "filesMissing then filesAsMap",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesMissing",
+    "filesAsMap"
+   ]
+  }
+ },
+ {
+  "id": "R2-004",
+  "title": "reportObject then longReport then extraFields",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "reportObject",
+    "longReport",
+    "extraFields"
+   ]
+  }
+ },
+ {
+  "id": "R2-005",
+  "title": "nullFields then outsidePath then sameFileTwice",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "nullFields",
+    "outsidePath",
+    "sameFileTwice"
+   ]
+  }
+ },
+ {
+  "id": "R2-006",
+  "title": "passwordInCode then filesAndReadRequest then onlyReadRequests",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "passwordInCode",
+    "filesAndReadRequest",
+    "onlyReadRequests"
+   ]
+  }
+ },
+ {
+  "id": "R2-007",
+  "title": "noEvidence then wrongName then brokenPromise",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "noEvidence",
+    "wrongName",
+    "brokenPromise"
+   ]
+  }
+ },
+ {
+  "id": "R2-008",
+  "title": "longPlan then noReport then blankReport",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "longPlan",
+    "noReport",
+    "blankReport"
+   ]
+  }
+ },
+ {
+  "id": "R2-009",
+  "title": "No files then first smoke fails",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "noFiles"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "garbled"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-010",
+  "title": "Long report with hangs at checks",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "longReport"
+   ],
+   "smoke": [
+    "hang"
+   ],
+   "tester": [
+    "noReport"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "noReport"
+   ],
+   "council": [
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-011",
+  "title": "Garbled builder and blank reviewer",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "garbled"
+   ],
+   "smoke": [
+    "failOther"
+   ],
+   "tester": [
+    "empty"
+   ],
+   "tests": [
+    "failOther"
+   ],
+   "reviewer": [
+    "blankReport"
+   ],
+   "council": [
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-012",
+  "title": "Report objects and double failures",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "reportObject"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "reportObject"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "reviewer": [
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-013",
+  "title": "Missing files and old review",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesMissing"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "filesMissing"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-014",
+  "title": "No files with missing review",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "noFiles"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "noFiles"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "reviewMissing"
+   ],
+   "council": [
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-015",
+  "title": "Outside path with cut off review",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "outsidePath"
+   ],
+   "smoke": [
+    "hang"
+   ],
+   "tester": [
+    "outsidePath"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "cutOff"
+   ],
+   "council": [
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "R2-016",
+  "title": "Null fields and blank reviewer",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "nullFields"
+   ],
+   "smoke": [
+    "failOther"
+   ],
+   "tester": [
+    "nullFields"
+   ],
+   "tests": [
+    "failOther"
+   ],
+   "reviewer": [
+    "noReport"
+   ],
+   "council": [
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-017",
+  "title": "Broken promise and truncated tester",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "brokenPromise"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "cutOff"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "reviewer": [
+    "cutOff"
+   ],
+   "council": [
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-018",
+  "title": "Duplicate file and read only tester",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "sameFileTwice"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "onlyReadRequests"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-019",
+  "title": "Tester misses files then path escape",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "garbled",
+    "empty"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "noFiles",
+    "filesMissing",
+    "outsidePath"
+   ],
+   "tests": [
+    null,
+    null,
+    null,
+    "fail"
+   ],
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-020",
+  "title": "Tester garbles then empty fenced",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "prose",
+    "noEvidence"
+   ],
+   "smoke": [
+    "hang"
+   ],
+   "tester": [
+    "garbled",
+    "empty",
+    "fenced"
+   ],
+   "tests": [
+    null,
+    null,
+    null,
+    "fail"
+   ],
+   "reviewer": [
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "noCauseLabel",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-021",
+  "title": "Tester report object long extra fields",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "longReport",
+    "extraFields"
+   ],
+   "smoke": [
+    "failOther"
+   ],
+   "tester": [
+    "reportObject",
+    "longReport",
+    "extraFields"
+   ],
+   "tests": [
+    null,
+    null,
+    null,
+    "fail"
+   ],
+   "reviewer": [
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "emptyAnswer",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-022",
+  "title": "Tester null fields outside path only reads",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "nullFields",
+    "outsidePath"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "nullFields",
+    "outsidePath",
+    "onlyReadRequests"
+   ],
+   "tests": [
+    null,
+    null,
+    null,
+    "fail"
+   ],
+   "reviewer": [
+    "reviewMissing"
+   ],
+   "council": [
+    "prose",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-023",
+  "title": "Tester no evidence no report blank report",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "onlyReadRequests",
+    "noEvidence"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "noEvidence",
+    "noReport",
+    "blankReport"
+   ],
+   "tests": [
+    null,
+    null,
+    null,
+    "fail"
+   ],
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    "noFixLabel",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-024",
+  "title": "Tester no review file text missing cut off",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesAndReadRequest",
+    "wrongName"
+   ],
+   "smoke": [
+    "hang"
+   ],
+   "tester": [
+    "noReview",
+    "fileTextMissing",
+    "cutOff"
+   ],
+   "tests": [
+    null,
+    null,
+    null,
+    "fail"
+   ],
+   "reviewer": [
+    "rejectWithoutReason",
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "noConfidence",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-025",
+  "title": "Tester garbled prose and fenced again",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "brokenPromise",
+    "noBoundary"
+   ],
+   "smoke": [
+    "failOther"
+   ],
+   "tester": [
+    "prose",
+    "garbled",
+    "fenced"
+   ],
+   "tests": [
+    null,
+    null,
+    null,
+    "fail"
+   ],
+   "reviewer": [
+    "reviewMissing"
+   ],
+   "council": [
+    "prose",
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-026",
+  "title": "Tester empty fenced no files then fail",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "longPlan",
+    "noReport"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "empty",
+    "fenced",
+    "noFiles"
+   ],
+   "tests": [
+    null,
+    null,
+    null,
+    "fail"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-027",
+  "title": "Tester files missing report object long report",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "blankReport",
+    "noReview"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "filesMissing",
+    "reportObject",
+    "longReport"
+   ],
+   "tests": [
+    null,
+    null,
+    null,
+    "fail"
+   ],
+   "reviewer": [
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "emptyAnswer",
+    "garbled",
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "R2-028",
+  "title": "Tester extra fields null fields no evidence",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "fileTextMissing",
+    "cutOff"
+   ],
+   "smoke": [
+    "failOther"
+   ],
+   "tester": [
+    "extraFields",
+    "nullFields",
+    "noEvidence"
+   ],
+   "tests": [
+    null,
+    null,
+    null,
+    "fail"
+   ],
+   "reviewer": [
+    "reviewMissing"
+   ],
+   "council": [
+    "noCauseLabel",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-029",
+  "title": "Empty reply then missing files",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "empty",
+    "noFiles"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-030",
+  "title": "Prose and fenced tester output",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "prose",
+    "fenced",
+    "reportObject"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "disagree",
+    "garbled",
+    "prose",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-031",
+  "title": "Blank and cut-off tester",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "blankReport",
+    "cutOff",
+    "noReport"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "noCauseLabel",
+    "noConfidence",
+    "emptyAnswer",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-032",
+  "title": "Outside path and read-only requests",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "outsidePath",
+    "onlyReadRequests",
+    "filesMissing",
+    "reportObject"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-033",
+  "title": "Null fields and extra fields",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "nullFields",
+    "extraFields",
+    "longReport"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "garbled",
+    "prose",
+    "emptyAnswer",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-034",
+  "title": "No evidence then no report",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "noEvidence",
+    "noReport",
+    "blankReport",
+    "fileTextMissing"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "noConfidence",
+    "noCauseLabel",
+    "noFixLabel",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-035",
+  "title": "Fenced missing files and cut-off",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "fenced",
+    "noFiles",
+    "filesMissing",
+    "cutOff"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "noFixLabel",
+    "emptyAnswer",
+    "prose",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-036",
+  "title": "Report object then no review",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "reportObject",
+    "noReview",
+    "extraFields",
+    "noEvidence"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "disagree",
+    "noCauseLabel",
+    "noConfidence",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-037",
+  "title": "Garbled empty and long report",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "garbled",
+    "empty",
+    "longReport"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "noFixLabel",
+    "noConfidence",
+    "emptyAnswer",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-038",
+  "title": "Cut-off fenced and blank report",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "cutOff",
+    "fenced",
+    "nullFields",
+    "blankReport",
+    "noReport"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "noCauseLabel",
+    "disagree",
+    "noFixLabel",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-039",
+  "title": "Files missing then hangs",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesMissing"
+   ],
+   "smoke": [
+    "hang"
+   ],
+   "tester": [
+    "noEvidence"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-040",
+  "title": "Outside path and old review",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "outsidePath"
+   ],
+   "smoke": [
+    "failOther"
+   ],
+   "tester": [
+    "cutOff"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-041",
+  "title": "Broken promise blocks paths",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "brokenPromise"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "outsidePath"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "cutOff"
+   ],
+   "council": [
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-042",
+  "title": "Cut off build and bad report",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "cutOff"
+   ],
+   "smoke": [
+    "hang"
+   ],
+   "tester": [
+    "filesMissing"
+   ],
+   "tests": [
+    "failOther"
+   ],
+   "reviewer": [
+    "reportObject"
+   ],
+   "council": [
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-043",
+  "title": "Rate limited with long report",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "longReport"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-044",
+  "title": "No evidence and blank reports",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "noEvidence"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "noReport"
+   ],
+   "tests": [
+    "failOther"
+   ],
+   "reviewer": [
+    "blankReport"
+   ],
+   "council": [
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-045",
+  "title": "Wrong name plus extra fields",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "wrongName"
+   ],
+   "smoke": [
+    "failOther"
+   ],
+   "tester": [
+    "blankReport"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "reviewer": [
+    "extraFields"
+   ],
+   "council": [
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "R2-046",
+  "title": "Files as map and old review",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesAsMap"
+   ],
+   "smoke": [
+    "hang"
+   ],
+   "tester": [
+    "extraFields"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "reviewMissing"
+   ],
+   "council": [
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-047",
+  "title": "Long plan and missing review",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "longPlan"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "noReview"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "reviewer": [
+    "longReport"
+   ],
+   "council": [
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-048",
+  "title": "No boundary with null fields",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "noBoundary"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "nullFields"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-049",
+  "title": "Two smoke fails, bad council twice",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "fail",
+    "fail"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "emptyAnswer",
+    "garbled",
+    "prose",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-050",
+  "title": "Two test fails, council noisy twice",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tests": [
+    "fail",
+    "fail"
+   ],
+   "council": [
+    "noConfidence",
+    "emptyAnswer",
+    "garbled",
+    "prose",
+    "noFixLabel",
+    "noCauseLabel",
+    "disagree",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-051",
+  "title": "Smoke then test fail, bad council both",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "fail"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "council": [
+    "noCauseLabel",
+    "garbled",
+    "disagree",
+    "emptyAnswer",
+    "prose",
+    "noFixLabel",
+    "noConfidence",
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-052",
+  "title": "Two smoke fails, prose-heavy council",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "fail",
+    "fail"
+   ],
+   "council": [
+    "prose",
+    "emptyAnswer",
+    "noFixLabel",
+    "noCauseLabel",
+    "garbled",
+    "disagree",
+    "noConfidence",
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "R2-053",
+  "title": "Two test fails, empty and label gaps",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tests": [
+    "fail",
+    "fail"
+   ],
+   "council": [
+    "emptyAnswer",
+    "noCauseLabel",
+    "noFixLabel",
+    "disagree",
+    "garbled",
+    "prose",
+    "emptyAnswer",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-054",
+  "title": "Reviewer rejects twice, bad council twice",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "rejectOnce",
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "noFixLabel",
+    "noConfidence",
+    "garbled",
+    "emptyAnswer",
+    "disagree",
+    "prose",
+    "noCauseLabel",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-055",
+  "title": "Smoke fail then reviewer reject",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "fail"
+   ],
+   "reviewer": [
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "garbled",
+    "noConfidence",
+    "noFixLabel",
+    "prose",
+    "disagree",
+    "noCauseLabel",
+    "emptyAnswer",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-056",
+  "title": "Test fail then reviewer reject",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    "emptyAnswer",
+    "disagree",
+    "prose",
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "garbled",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-057",
+  "title": "Two smoke fails, triple prose council",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "fail",
+    "fail"
+   ],
+   "council": [
+    "prose",
+    "prose",
+    "prose",
+    "noConfidence",
+    "emptyAnswer",
+    "garbled",
+    "disagree",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-058",
+  "title": "Two test fails, triple disagree council",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tests": [
+    "fail",
+    "fail"
+   ],
+   "council": [
+    "disagree",
+    "disagree",
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "emptyAnswer",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-059",
+  "title": "Long build rate limited mid and cut off at end",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    null,
+    "rateLimited",
+    "longReport",
+    null,
+    "filesMissing",
+    "longPlan",
+    null,
+    "cutOff"
+   ],
+   "smoke": [
+    "fail",
+    "failOther"
+   ],
+   "tester": [
+    null,
+    "longReport",
+    "outsidePath"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "disagree",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-060",
+  "title": "Long build garbled files then blank report",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "garbled",
+    null,
+    "noFiles",
+    "filesAsMap",
+    null,
+    "dropped",
+    null,
+    "blankReport"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "reportObject",
+    "extraFields"
+   ],
+   "tests": [
+    "fail",
+    "hang"
+   ],
+   "reviewer": [
+    "reportObject",
+    "noReport"
+   ],
+   "council": [
+    "noFixLabel",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-061",
+  "title": "Long build path and duplicate file faults before cutoff",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    null,
+    "extraFields",
+    null,
+    "nullFields",
+    "outsidePath",
+    null,
+    "sameFileTwice",
+    "cutOff"
+   ],
+   "smoke": [
+    "failOther",
+    "fail"
+   ],
+   "tester": [
+    "cutOff"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "reviewer": [
+    "longReport",
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "noCauseLabel",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-062",
+  "title": "Long build credential leak then rate limit",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "passwordInCode",
+    null,
+    "filesAndReadRequest",
+    "onlyReadRequests",
+    null,
+    "wrongName",
+    null,
+    "rateLimited"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "noEvidence"
+   ],
+   "tests": [
+    "hang",
+    "fail"
+   ],
+   "reviewer": [
+    "reviewsOldVersion",
+    "reviewMissing"
+   ],
+   "council": [
+    "disagree",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-063",
+  "title": "Long build broken promise and missing boundary",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "longReport",
+    null,
+    "brokenPromise",
+    null,
+    "noBoundary",
+    "noReport",
+    null,
+    "blankReport",
+    "longPlan"
+   ],
+   "smoke": [
+    "hang"
+   ],
+   "tester": [
+    "garbled",
+    "noFiles"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "reviewer": [
+    "cutOff",
+    "rejectOnce"
+   ],
+   "council": [
+    "prose",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-064",
+  "title": "Long build review and text missing near end",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "noReview",
+    null,
+    "fileTextMissing",
+    "vagueCheckName",
+    null,
+    "cutOff",
+    null,
+    "dropped"
+   ],
+   "smoke": [
+    "fail",
+    "hang"
+   ],
+   "tester": [
+    "filesMissing",
+    "reportObject"
+   ],
+   "tests": [
+    "failOther",
+    "hang"
+   ],
+   "reviewer": [
+    "blankReport",
+    "extraFields"
+   ],
+   "council": [
+    "noFixLabel",
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-065",
+  "title": "Long build rate limit then empty output and missing files",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "rateLimited",
+    null,
+    "longReport",
+    "empty",
+    null,
+    "filesMissing",
+    null,
+    "noFiles"
+   ],
+   "smoke": [
+    "failTwo",
+    "fail"
+   ],
+   "tester": [
+    "nullFields",
+    "onlyReadRequests"
+   ],
+   "tests": [
+    "hang",
+    "failTwo"
+   ],
+   "reviewer": [
+    "reviewMissing",
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "garbled",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-066",
+  "title": "Long build fenced report fields then cutoff",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "fenced",
+    null,
+    "reportObject",
+    "extraFields",
+    null,
+    "nullFields",
+    null,
+    "cutOff"
+   ],
+   "smoke": [
+    "failOther",
+    "failTwo"
+   ],
+   "tester": [
+    "outsidePath",
+    "noEvidence"
+   ],
+   "tests": [
+    "fail",
+    "failTwo"
+   ],
+   "reviewer": [
+    "noReport",
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "emptyAnswer",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-067",
+  "title": "Long build cutoff dropped rate limit then long report",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "cutOff",
+    null,
+    "dropped",
+    "rateLimited",
+    null,
+    "garbled",
+    null,
+    "longReport"
+   ],
+   "smoke": [
+    "hang",
+    "fail"
+   ],
+   "tester": [
+    "blankReport",
+    "noReview"
+   ],
+   "tests": [
+    "hang",
+    "failOther"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "cutOff"
+   ],
+   "council": [
+    "prose",
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-068",
+  "title": "Long build duplicate files and broken promise to long plan",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "filesAsMap",
+    null,
+    "sameFileTwice",
+    "passwordInCode",
+    null,
+    "brokenPromise",
+    null,
+    "longPlan"
+   ],
+   "smoke": [
+    "fail",
+    "failOther",
+    "failTwo"
+   ],
+   "tester": [
+    "noFiles",
+    "fileTextMissing"
+   ],
+   "tests": [
+    "fail",
+    "hang"
+   ],
+   "reviewer": [
+    "longReport",
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-069",
+  "title": "Builder garbles, smoke fails and hangs",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "garbled",
+    null,
+    "noFiles"
+   ],
+   "smoke": [
+    "fail",
+    "hang"
+   ],
+   "council": [
+    "noFixLabel",
+    "noCauseLabel",
+    "emptyAnswer",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-070",
+  "title": "No files then repeated smoke failures",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "noFiles",
+    "filesMissing",
+    "filesAsMap"
+   ],
+   "smoke": [
+    "fail",
+    "failOther",
+    "failTwo"
+   ],
+   "council": [
+    "disagree",
+    "noConfidence",
+    "emptyAnswer",
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "R2-071",
+  "title": "Smoke hang after empty builder reply",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "empty",
+    null,
+    "prose",
+    "blankReport"
+   ],
+   "smoke": [
+    "hang",
+    "fail"
+   ],
+   "council": [
+    "noCauseLabel",
+    "disagree",
+    "noConfidence",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-072",
+  "title": "Broken promise and smoke two-fail loop",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "brokenPromise",
+    null,
+    "reportObject",
+    "extraFields"
+   ],
+   "smoke": [
+    "failTwo",
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-073",
+  "title": "Outside path then smoke hang and fail",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "outsidePath",
+    null,
+    "sameFileTwice",
+    "noEvidence"
+   ],
+   "smoke": [
+    "hang",
+    "failOther",
+    "fail"
+   ],
+   "council": [
+    "disagree",
+    "emptyAnswer",
+    "noFixLabel",
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-074",
+  "title": "Fenced noFiles and smoke hang twice",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "fenced",
+    null,
+    "noFiles",
+    "filesMissing"
+   ],
+   "smoke": [
+    "hang",
+    "hang",
+    "fail"
+   ],
+   "council": [
+    "prose",
+    "noConfidence",
+    "disagree",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-075",
+  "title": "Long plan no boundary smoke failures",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "longPlan",
+    "noBoundary",
+    null,
+    "noReport"
+   ],
+   "smoke": [
+    "fail",
+    "failTwo",
+    "hang"
+   ],
+   "council": [
+    "noCauseLabel",
+    "garbled",
+    "noFixLabel",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-076",
+  "title": "Cut off builder and smoke fail hang failOther",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "cutOff",
+    null,
+    "dropped",
+    "vagueCheckName"
+   ],
+   "smoke": [
+    "fail",
+    "hang",
+    "failOther"
+   ],
+   "council": [
+    "noConfidence",
+    "noFixLabel",
+    "noCauseLabel",
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "R2-077",
+  "title": "Report object and repeated smoke failTwo",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "reportObject",
+    "nullFields",
+    "extraFields",
+    null,
+    "noFiles",
+    "cutOff"
+   ],
+   "smoke": [
+    "failTwo",
+    "fail",
+    "failOther",
+    "hang"
+   ],
+   "council": [
+    "disagree",
+    "noCauseLabel",
+    "noConfidence",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-078",
+  "title": "Rate limited builder with smoke hang failures",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited",
+    "garbled",
+    null,
+    "filesMissing",
+    "outsidePath",
+    "noEvidence"
+   ],
+   "smoke": [
+    "hang",
+    "fail",
+    "failTwo",
+    "failOther"
+   ],
+   "council": [
+    "noFixLabel",
+    "emptyAnswer",
+    "prose",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-079",
+  "title": "Reviewer rejects, garbles, rejects again",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "rejectOnce",
+    "garbled",
+    "rejectOnce"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-080",
+  "title": "Reject, empty and prose replies, reject",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "garbled"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "empty",
+    "prose",
+    "rejectOnce"
+   ],
+   "council": [
+    "emptyAnswer",
+    "garbled",
+    "disagree",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-081",
+  "title": "Reject, reportObject and cutOff, reject; broken promise",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "brokenPromise",
+    "noReport",
+    "wrongName"
+   ],
+   "smoke": [
+    "failOther"
+   ],
+   "tester": [
+    "noEvidence",
+    "blankReport"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "reportObject",
+    "cutOff",
+    "rejectOnce"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "emptyAnswer",
+    "garbled",
+    "prose",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-082",
+  "title": "Reject, reviews old version, reject",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesAsMap"
+   ],
+   "tester": [
+    "filesMissing"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "reviewsOldVersion",
+    "rejectOnce"
+   ],
+   "council": [
+    "noCauseLabel",
+    "disagree",
+    "noConfidence",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-083",
+  "title": "Reject, review missing, reject; council chatter",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "nullFields"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "reportObject"
+   ],
+   "tests": [
+    "failOther"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "reviewMissing",
+    "rejectOnce"
+   ],
+   "council": [
+    "garbled",
+    "emptyAnswer",
+    "prose",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-084",
+  "title": "Reject, reject without reason, reject; bad tests",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "noBoundary",
+    "longPlan",
+    "fileTextMissing"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "onlyReadRequests",
+    "outsidePath",
+    "noReport"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "rejectWithoutReason",
+    "rejectOnce"
+   ],
+   "council": [
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "emptyAnswer",
+    "garbled",
+    "prose",
+    "disagree",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-085",
+  "title": "Reject, fenced and long report, reject; builder cut off",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "cutOff",
+    "rateLimited",
+    "dropped"
+   ],
+   "smoke": [
+    "hang"
+   ],
+   "tester": [
+    "cutOff",
+    "prose"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "fenced",
+    "longReport",
+    "rejectOnce"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "emptyAnswer",
+    "garbled",
+    "prose",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-086",
+  "title": "Reject, blank report, reject; tester misbehaves",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "noReview"
+   ],
+   "smoke": [
+    "failOther"
+   ],
+   "tester": [
+    "garbled",
+    "empty"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "blankReport",
+    "rejectOnce"
+   ],
+   "council": [
+    "noConfidence",
+    "emptyAnswer",
+    "garbled",
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "R2-087",
+  "title": "Reject, extra fields and no report, reject; council empty",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesAndReadRequest",
+    "passwordInCode",
+    "sameFileTwice"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "nullFields",
+    "extraFields"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "extraFields",
+    "noReport",
+    "rejectOnce"
+   ],
+   "council": [
+    "emptyAnswer",
+    "garbled",
+    "prose",
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-088",
+  "title": "Reject, prose then reject; smoke hangs twice",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "outsidePath",
+    "vagueCheckName",
+    "longReport"
+   ],
+   "smoke": [
+    "hang",
+    "failTwo"
+   ],
+   "tester": [
+    "fenced",
+    "longReport"
+   ],
+   "tests": [
+    "failOther",
+    "failTwo"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "prose",
+    "rejectOnce"
+   ],
+   "council": [
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "disagree",
+    "emptyAnswer",
+    "garbled",
+    "prose",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-089",
+  "title": "Rate limit then cut off before smoke",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited",
+    "cutOff"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel"
+   ],
+   "reviewer": [
+    "cutOff"
+   ]
+  }
+ },
+ {
+  "id": "R2-090",
+  "title": "Cut off tester after rate limit",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited"
+   ],
+   "smoke": [
+    "failOther"
+   ],
+   "tester": [
+    "cutOff"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "council": [
+    "noCauseLabel",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-091",
+  "title": "Reviewer cuts off after rate limit",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited",
+    "cutOff"
+   ],
+   "tester": [
+    "cutOff"
+   ],
+   "reviewer": [
+    "cutOff",
+    "rejectOnce",
+    "cutOff"
+   ],
+   "council": [
+    "disagree",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-092",
+  "title": "Council garbles rate limit repair",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited",
+    null,
+    "cutOff"
+   ],
+   "smoke": [
+    "hang",
+    "fail"
+   ],
+   "tester": [
+    "cutOff"
+   ],
+   "tests": [
+    "failOther"
+   ],
+   "reviewer": [
+    "cutOff"
+   ],
+   "council": [
+    "garbled",
+    "noFixLabel",
+    "prose",
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "R2-093",
+  "title": "Builder and reviewer cut off with reject",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited",
+    "cutOff",
+    "rateLimited"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "reportObject",
+    "cutOff"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "rejectWithoutReason",
+    "cutOff"
+   ],
+   "council": [
+    "noConfidence",
+    "emptyAnswer",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "R2-094",
+  "title": "Rate limit mixed with blank report and cut off reviewer",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited",
+    "blankReport"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "cutOff"
+   ],
+   "reviewer": [
+    "cutOff"
+   ],
+   "council": [
+    "noCauseLabel",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-095",
+  "title": "Cut off builder then long report",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "cutOff",
+    "rateLimited",
+    "longReport"
+   ],
+   "smoke": [
+    "failOther",
+    "hang"
+   ],
+   "tester": [
+    "cutOff"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "reviewer": [
+    "reviewsOldVersion",
+    "cutOff"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "R2-096",
+  "title": "Rate limit and cut off with missing review",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited"
+   ],
+   "tester": [
+    "cutOff"
+   ],
+   "reviewer": [
+    "reviewMissing",
+    "cutOff"
+   ],
+   "council": [
+    "noConfidence",
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "R2-097",
+  "title": "Cut off answers across builder tester reviewer",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited",
+    "cutOff",
+    "noReview"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "cutOff",
+    "noReport"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "cutOff",
+    "blankReport"
+   ],
+   "council": [
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "R2-098",
+  "title": "Rate limit then cut off with evidence gaps",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited",
+    "cutOff",
+    "noEvidence"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "cutOff",
+    "noEvidence"
+   ],
+   "tests": [
+    "failOther"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "cutOff"
+   ],
+   "council": [
+    "disagree",
+    "emptyAnswer",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-099",
+  "title": "One garbled at tester",
+  "size": "small",
+  "by": "Claude",
+  "script": {
+   "tester": [
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "R2-100",
+  "title": "One empty at tester",
+  "size": "small",
+  "by": "Claude",
+  "script": {
+   "tester": [
+    "empty"
+   ]
+  }
+ }
+]

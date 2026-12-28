@@ -41,7 +41,8 @@ function failureCheckpoint(studio,j,phase,events){
 function savedCorrection(j,events,phase){
  if(j.state.runApproval?.mode!=='team-send'||j.state.runApproval.reviewOnly||j.state.failure||!['tester','reviewer'].includes(phase))return null;
  const last=events.at(-1);
- if(!['correction_limit','council_fix_failed'].includes(last?.kind)&&!(last?.kind==='stopped'&&last.content.alert?.startsWith('Failed run closed')&&['correction_limit','council_fix_failed'].includes(events.at(-2)?.kind)))return null;
+ const paused=['correction_limit','council_fix_failed','stuck'];
+ if(!paused.includes(last?.kind)&&!(last?.kind==='stopped'&&last.content.alert?.startsWith('Failed run closed')&&paused.includes(events.at(-2)?.kind)))return null;
  const findings=(phase==='tester'?j.state.tests?.failures:j.state.review?.findings)?.filter(value=>typeof value==='string'&&value.trim());
  const checkpointHash=phase==='tester'?j.state.tests?.testedRevisionHash:j.state.review?.artifactHash;
  return checkpointHash&&findings?.length?{phase,findings,checkpointHash}:null;

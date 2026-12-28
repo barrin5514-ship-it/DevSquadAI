@@ -64,7 +64,15 @@ export class ProviderAdapter {
         if(length>maxBodyBytes){if(stream)diagnostic.deepseekResponse={...stream.metadata(),rawStreamBytes:length,failedCheck:'body_limit',limitKind:'wire'};await reader.cancel();throw new ProviderError(stream?'body_limit':'invalid_response');}if(stream)stream.write(value);else chunks.push(value); }
       if(durationExpired){const error=Error('Stream duration limit exceeded');error.code='duration_limit';throw error;}
       let data;try{data=stream?stream.end():JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch(error){if(response.ok)throw error;data={};}
-      if(!response.ok){diagnostic.errorKind=classifyProviderFailure(response.status,data);const error=new ProviderError('provider_error');error.httpStatus=response.status;const retry=response.headers.get('retry-after');if(response.status===503&&retry){const n=Number(retry),date=Date.parse(retry);const wait=Number.isFinite(n)&&n>0?n*1000:Number.isFinite(date)?Math.max(1000,date-Date.now()):0;if(wait)error.retryAt=Date.now()+Math.min(wait,3600000);}throw error;}
+      if(!response.ok){diagnostic.errorKind=classifyProviderFailure(response.status,data);const error=new ProviderError('provider_error');
+        if(this.id==='groq'&&diagnostic.errorKind==='network_access_denied'){
+          error.message='Groq denied network access (403). Check with the network administrator or Groq support. API key validity could not be verified.';
+        }
+        if(this.id==='mistral'&&response.status===402&&String(data?.code??data?.error?.code)==='2314'){
+          diagnostic.providerCode='2314';
+          error.message='Mistral API access is not included in this account plan (402, code 2314). Check the organization billing settings before retrying.';
+        }
+        error.httpStatus=response.status;const retry=response.headers.get('retry-after');if(response.status===503&&retry){const n=Number(retry),date=Date.parse(retry);const wait=Number.isFinite(n)&&n>0?n*1000:Number.isFinite(date)?Math.max(1000,date-Date.now()):0;if(wait)error.retryAt=Date.now()+Math.min(wait,3600000);}throw error;}
       if(stream)diagnostic.deepseekResponse=stream.metadata();
       diagnostic.phase='complete';return data;
     } catch(error) {

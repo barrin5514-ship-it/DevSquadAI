@@ -1,3 +1,4 @@
+import { codexExecutable } from './codex-executable.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
@@ -18,7 +19,9 @@ export function isolationArgs(root,{readOnly=false}={}){
 }
 export function isolationFingerprint(root,exe){return sha(JSON.stringify({version:isolationVersion,root:fs.realpathSync(root),exe:fs.realpathSync(exe),binary:fileHash(exe),node:process.version,args:isolationArgs(root)}));}
 export class NativeDemoBoundary {
- constructor(team){this.team=team;this.exe=path.join(process.env.USERPROFILE||'','AppData/Local/Programs/OpenAI/Codex/bin/codex.exe');}
+ constructor(team){this.team=team;
+  this.exe = codexExecutable();
+ }
  binding(jobId){const b=this.team.db.prepare('SELECT * FROM demo_worker_bindings WHERE job_id=?').get(jobId);if(!b)throw new ApiError(403,'Only the prepared demo repository is allowed');return b;}
  proof(jobId){const b=this.binding(jobId),file=path.join(path.dirname(this.team.config.database),'demo-isolation-proof.json');const s=fs.lstatSync(file);if(s.isSymbolicLink()||s.size>16000)throw Error('Invalid isolation evidence');const p=JSON.parse(fs.readFileSync(file,'utf8'));if(p.version!==isolationVersion||p.jobId!==jobId||p.taskId!==this.team.coordinator.read(jobId).task_id||p.root!==fs.realpathSync(b.root)||p.baseRevision!==b.base_revision||p.fingerprint!==isolationFingerprint(b.root,this.exe)||p.backend!=='mxc'||!p.checks||Object.keys(p.checks).sort().join(',')!=='childReadDenied,credentialDecoyDenied,insideRead,insideWrite,junctionDenied,networkDenied,outsideReadDenied,outsideWriteDenied'||!Object.values(p.checks).every(v=>v===true))throw Error('Isolation proof does not match this demo/runtime');return p;}
  status(jobId=null){try{if(!jobId)jobId=this.team.db.prepare('SELECT job_id FROM demo_worker_bindings LIMIT 1').get()?.job_id;this.proof(jobId);return {ready:true,backend:'mxc',reason:'Verified demo-only filesystem, child-process and network boundary. Paid/native execution grants remain separate.'};}catch{return {ready:false,backend:'mxc',reason:'Windows worker isolation requires a matching MXC confinement proof; command startup alone is insufficient.'};}}

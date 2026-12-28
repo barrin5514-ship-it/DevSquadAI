@@ -1,8 +1,10 @@
-import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {ApiError} from '../middleware/errors.js';
+import fs from 'node:fs';import path from 'node:path';import {createHash,randomUUID} from 'node:crypto';import {ApiError} from '../middleware/errors.js';
 import {managedRootState} from './managed-workspace-root.js';
 export const hashText=text=>createHash('sha256').update(text).digest('hex');
 const fileHash=file=>{const h=createHash('sha256'),fd=fs.openSync(file,'r'),chunk=Buffer.alloc(524288);try{let n;while((n=fs.readSync(fd,chunk,0,chunk.length,null)))h.update(chunk.subarray(0,n));return h.digest('hex');}finally{fs.closeSync(fd);}};
 const privateName=name=>name.startsWith('.')||name==='webhook-out.json'||/^(node_modules|vendor|dist|build|coverage|backups|data)$/i.test(name)||/credential|secret|token|password/i.test(name)||/\.(pem|key|pfx|p12|sqlite|db)(-|$)/i.test(name);
+// Another program, such as a virus scanner, can hold a file for a moment.
+function replaceFile(from,to){for(let tries=0;;tries++){try{return fs.renameSync(from,to);}catch(error){if(tries>=10||!['EPERM','EACCES','EBUSY'].includes(error.code))throw error;Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20);}}}
 // All paths are relative to one pinned folder. Neither links nor secret files
 // can be supplied to a model or written by a returned patch.
 export class ProjectFiles {
@@ -35,5 +37,25 @@ export class ProjectFiles {
  fileHashes(omitPath){return this.list().filter(p=>p!==omitPath).map(p=>[p,fileHash(this.resolve(p))]);}
  fingerprint(omitPath){return hashText(JSON.stringify(this.fileHashes(omitPath)));}
  changes(files){if(!Array.isArray(files)||files.length>40)throw new ApiError(422,'Worker patch must be a file list');const seen=new Set();let bytes=0;return files.map(f=>{if(!f||Object.keys(f).sort().join(',')!=='content,path'||typeof f.content!=='string'||f.content.includes('\0'))throw new ApiError(422,'Worker returned an invalid file');if(managedRootState(this.root)&&/^AGENTS(?:\.override)?\.md$/i.test(path.basename(f.path)))throw new ApiError(403,'Managed security instructions cannot be changed by a worker');const target=this.resolve(f.path),key=f.path.toLowerCase();if(seen.has(key))throw new ApiError(422,'Worker repeated a file path');seen.add(key);bytes+=Buffer.byteLength(f.content);if(bytes>256000)throw new ApiError(422,'Patch is too large');const previous=fs.existsSync(target)?fs.readFileSync(target,'utf8'):null;return {path:f.path,target,previous,content:f.content,before:previous===null?null:hashText(previous),after:hashText(f.content)};});}
- apply(change){const target=this.resolve(change.path);const current=fs.existsSync(target)?fileHash(target):null;if(current!==change.before)throw new ApiError(409,'A project file changed since the worker read it; earlier work was preserved');fs.mkdirSync(path.dirname(target),{recursive:true});const fd=fs.openSync(target,fs.constants.O_WRONLY|fs.constants.O_CREAT|(fs.constants.O_NOFOLLOW||0),0o600);try{if(fs.fstatSync(fd).nlink>1)throw new ApiError(403,'Linked files cannot be changed');fs.ftruncateSync(fd);fs.writeFileSync(fd,change.content);}finally{fs.closeSync(fd);}}
+ apply(change){const target=this.resolve(change.path);const current=fs.existsSync(target)?fileHash(target):null;if(current!==change.before)throw new ApiError(409,'A project file changed since the worker read it; earlier work was preserved');fs.mkdirSync(path.dirname(target),{recursive:true});
+  if(current!==null)fs.accessSync(target,fs.constants.W_OK);
+  // The new text goes into a hidden file first, so a full disk or a crash never
+  // leaves the real file empty or half written.
+  const next=path.join(path.dirname(target),'.devsquad-'+randomUUID()+'.tmp');let fd;
+  try{
+   fd=fs.openSync(next,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|(fs.constants.O_NOFOLLOW||0),current===null?0o600:fs.statSync(target).mode&0o777);
+   fs.writeFileSync(fd,change.content);fs.fsyncSync(fd);fs.closeSync(fd);fd=undefined;
+   this.resolve(change.path);
+   if((fs.existsSync(target)?fileHash(target):null)!==change.before)throw new ApiError(409,'A project file changed since the worker read it; earlier work was preserved');
+   replaceFile(next,target);
+  }catch(error){if(fd!==undefined)fs.closeSync(fd);fs.rmSync(next,{force:true});throw error;}
+ }
+ // Puts back what apply() replaced, unless the file has changed again since.
+ undo(change){
+  if(change.previous!==null)return this.apply({path:change.path,content:change.previous,before:change.after,after:change.before});
+  const target=this.resolve(change.path);
+  if(!fs.existsSync(target))return;
+  if(fileHash(target)!==change.after)throw new ApiError(409,'The file changed again after it was saved.');
+  fs.rmSync(target);
+ }
 }

@@ -1,7 +1,7 @@
 // Ask page: plain chat with the local model. Chats are kept in this browser only.
 (() => {
  const $=id=>document.getElementById(id),KEY='devsquad.ask.chats.v1',MODEL_KEY='devsquad.ask.model.v1',WEB_KEY='devsquad.ask.web.v1',REPLY_TOKENS=4096,WEB_CHARS=15000;
- let token='',models=[],chat=null,running=null;
+ let token='',exaKey=false,models=[],chat=null,running=null;
 
  function load(){try{const list=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(list)?list:[];}catch{return [];}}
  function store(list){try{localStorage.setItem(KEY,JSON.stringify(list));return true;}catch{return false;}}
@@ -66,7 +66,7 @@
   }));
  }
  function controls(){$('send').hidden=!!running;$('stop').hidden=!running;$('send').disabled=!models.length;$('model').disabled=$('web').disabled=!!running;}
- function reach(){$('reach').textContent=$('web').checked?'Web search is on: your question goes to free search services (Exa and Parallel), and pictures load from their own websites. Follow-ups may include names from this chat.':'Runs on your laptop, free and offline.';$('input').maxLength=budget();}
+ function reach(){$('reach').textContent=$('web').checked?'Web search is on: your question goes to free search services (Exa'+(exaKey?' with your key':'')+' and Parallel), and pictures load from their own websites. Follow-ups may include names from this chat.':'Runs on your laptop, free and offline.';$('input').maxLength=budget();}
  function draw(){
   $('title').textContent=chat?.title||'New chat';
   $('messages').replaceChildren(...(chat?chat.messages.map(m=>bubble(m).box):[el('p','empty','What would you like to know?')]));
@@ -97,7 +97,7 @@
  async function connect(){
   try{
    const {data}=await(await request('/api/ask/status')).json();
-   const wanted=$('model').value||localStorage.getItem(MODEL_KEY);models=data.models;
+   const wanted=$('model').value||localStorage.getItem(MODEL_KEY);models=data.models;exaKey=data.exaKey;reach();
    $('model').replaceChildren(...models.map(m=>new Option(m.name+' ('+Math.round(m.context/1024)+'K)',m.name)));
    if(models.some(m=>m.name===wanted))$('model').value=wanted;
    $('input').maxLength=budget();

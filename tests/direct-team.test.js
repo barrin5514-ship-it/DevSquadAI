@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+process.env.DEVSQUAD_APPROVED_DRAFTS='1';
+const {createApp}=await import('../src/app.js');
+const {loadConfig}=await import('../src/config/index.js');
+test('Assigned team sends three independent stages with shared reservations',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'team-check-')),calls=[];
+ const app=createApp(loadConfig({DATABASE_PATH:join(dir,'data','db.sqlite'),WORKSPACE_DIR:join(dir,'workspace'),BACKUP_DIR:join(dir,'backup'),GROQ_API_KEY:'mock-key-groq',NVIDIA_API_KEY:'mock-key-nvidia',GEMINI_API_KEY:'mock-key-gemini'}),{fetchImpl:async(url,o)=>{
+  const body=JSON.parse(o.body),packet=JSON.parse(body.contents?.[0].parts[0].text??body.messages[1].content),phase=packet.phase;
+  calls.push(phase);
+  const unit=name=>({path:name+'.test.mjs',content:"import test from 'node:test';import assert from 'node:assert/strict';import {add} from './add.mjs';test('"+name+"',()=>assert.equal(add(2,3),5));"});
+  const answer={methodEvidence:phase==='builder'?{mainCheck:'sum',dataBoundary:'none',securityRelevant:false}:phase==='tester'?{testPlan:'Reject strings',failureCheck:'independent'}:null,report:'Implemented '+phase,files:phase==='builder'?[{path:'add.mjs',content:'export function add(a,b){if(typeof a!=="number")throw new TypeError();return a+b;}'},unit('sum')]:phase==='tester'?[{...unit('independent'),content:unit('independent').content.replace('assert.equal(add(2,3),5)',"assert.throws(()=>add('bad',2),TypeError)")}]:[],review:phase==='reviewer'?{...packet.reviewBinding,decision:'approved',summary:'Both tests passed',findings:[],reviewerExecutedTests:false}:null};
+  const text=JSON.stringify(answer);
+  return Response.json(body.contents?{candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]}:{choices:[{message:{content:text},finish_reason:'stop'}]});
+ }});
+ const s=app.team.studio;
+ t.after(async()=>{await s.close();app.team.messenger.close();app.db.close()});
+ const project=s.project({name:'Team check'}),roles={builder:'groq',tester:'gemini',reviewer:'nvidia'};
+ assert.throws(()=>s.roleManager.validate({...roles,builder:'mistral'}));
+ s.roleManager.update(project.id,{roles,version:0});
+ const chat=s.session(project.id,{}),proposal=s.runScope.sendProposal(chat.id);
+ assert.deepEqual(proposal.issues,[]);assert.ok(!proposal.availabilityFallback);
+ const rid=crypto.randomUUID();
+ s.start(project.id,{chatId:chat.id,requestId:rid,expectedVersion:proposal.version,proposalHash:proposal.hash,message:{text:'Create add.mjs with add(a,b) returning the sum and a test.',submissionId:rid}},{requireTeamProposal:true});
+ for(let i=0;i<250&&['running','ready'].includes(s.get(chat.id).status);i++)await new Promise(r=>setTimeout(r,60));
+ const result=s.detail(chat.id);
+ if(result.status!=='awaiting_owner')console.log(calls,result.status,result.state.alert,result.events.slice(-3).map(e=>[e.kind,e.content.message,e.content.summary,e.content.reason]));
+ assert.equal(result.status,'awaiting_owner');assert.deepEqual(calls,['builder','tester','reviewer']);
+ assert.equal(app.db.prepare('select sum(reserved) as total from approved_project_drafts').get().total,150);
+});

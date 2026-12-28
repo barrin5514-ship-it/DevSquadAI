@@ -1,3 +1,4 @@
+import {draftRoutes} from '../services/approved-drafts.js';
 import {NemotronWorker} from '../services/nemotron-worker.js';
 import {modelHealthSnapshot} from '../services/model-health.js';
 import {fileTree,projectFile,revision,gitChange,inspection} from '../services/workspace-inspection.js';
@@ -30,7 +31,7 @@ export function dashboardAccess(){
  };
  return {token,local,requireToken};
 }
-export function consoleRoutes(team,service,access){
+export function consoleRoutes(team,service,access,ai,transport){
  const r=Router(),send=(res,data,status=200)=>res.status(status).json({data});
   r.post('/studio/zapier/callback',(_req,_res,next)=>next(new ApiError(410,'Studio checkpoint handoffs now run locally.')));
  r.use(access.local,(req,res,next)=>{
@@ -39,7 +40,8 @@ export function consoleRoutes(team,service,access){
   if(!(attachment||req.is('application/json')))return next(new ApiError(403,'Dashboard session expired. Refresh and try again.'));
   return access.requireToken(req,res,next);
  });
- r.get('/session',(req,res)=>send(res,{token:access.token}));
+ if(ai&&process.env.DEVSQUAD_APPROVED_DRAFTS==='1')draftRoutes(r,team,ai,send,transport);
+ r.get('/session',(req,res)=>send(res,{token:access.token,approvedDrafts:process.env.DEVSQUAD_APPROVED_DRAFTS==='1'}));
  // Old scoped/demo dispatch is retired. Existing records remain readable, but
  // cannot start an unexpected paid job through an obsolete control.
  r.use((req,res,next)=>{if(req.method==='POST'&&/^(?:\/big-three\/hello|\/demo-workers\/|\/messenger\/setup-sample|\/shared-jobs\/[^/]+\/(?:run|messenger\/(?:prepare|start|resume|pickup))|\/tasks\/[^/]+\/(?:shared-job|paid-(?:run|quote)|review-(?:run|quote))|\/paid\/balance)/.test(req.path))return next(new ApiError(410,'The old scoped/demo workflow is retired. Use Projects and Run.'));next();});
@@ -60,6 +62,7 @@ export function consoleRoutes(team,service,access){
  r.post('/studio/chats/:id/answer',(req,res)=>send(res,team.studio.answerQuestion(req.params.id,req.body),202));
  r.post('/studio/chats/:id/rollback',(req,res)=>send(res,team.studio.rollback(req.params.id,req.body),201));
   r.post('/studio/projects/:id/delete',(req,res)=>send(res,team.studio.deleteProject(req.params.id,req.body)));
+ r.post('/studio/projects/:id/sign-out/clear',(req,res)=>send(res,team.studio.clearSignOut(req.params.id,req.body)));
  r.get('/studio/projects/:id/tools',(req,res)=>send(res,team.studio.tools.status(req.params.id)));
  r.post('/studio/projects/:id/tools',async(req,res)=>send(res,await team.studio.tools.run(req.params.id,req.body)));
  r.post('/studio/chats/:id/run-approval/refresh-deepseek',async(req,res)=>{

@@ -6,6 +6,7 @@ import path from 'node:path';
 import {once} from 'node:events';
 import {createApp} from '../src/app.js';
 import {loadConfig} from '../src/config/index.js';
+import * as privacy from '../src/services/studio-privacy.js';
 
 // Search services and the model are fixtures here. Nothing leaves this computer.
 const mcp=(text,isError=false)=>new Response('event: message\ndata: '+JSON.stringify({jsonrpc:'2.0',id:1,result:{content:[{type:'text',text}],isError}})+'\n\n');
@@ -15,11 +16,12 @@ const page=(url,title='T')=>({url,title,publish_date:null,excerpts:['text']});
 const reply=(...parts)=>new Response(parts.map(p=>JSON.stringify(p)).join('\n')+'\n');
 const answer=()=>reply({message:{content:'It is 26.15.1 [1].'}},{done:true,done_reason:'stop'});
 
-async function ask(t,{web={},messages=[{role:'user',content:'Latest Node.js version?'}],on=true,model=answer}={}){
+async function ask(t,{web={},messages=[{role:'user',content:'Latest Node.js version?'}],on=true,model=answer,env={}}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'devsquad-askweb-')),out=[],chats=[];
  const fetchImpl=async(url,options)=>{
   if(url.startsWith('http://127.0.0.1:11434/')){
    if(url.endsWith('/api/tags'))return Response.json({models:[{name:'my-ai-fast:latest'}]});
+   if(url.endsWith('/api/show'))return Response.json({parameters:''});
    const body=JSON.parse(options.body);chats.push(body);return body.stream?model():Response.json({message:{content:web.query||'better query'}});
   }
   const body=JSON.parse(options.body),call={host:new URL(url).host,tool:body.params.name,args:body.params.arguments,headers:options.headers};out.push(call);
@@ -27,13 +29,13 @@ async function ask(t,{web={},messages=[{role:'user',content:'Latest Node.js vers
   if(!handler)throw TypeError('fetch failed');
   return handler(call);
  };
- const runtime=createApp(loadConfig({DATABASE_PATH:path.join(dir,'db.sqlite'),WORKSPACE_DIR:path.join(dir,'workspace'),BACKUP_DIR:path.join(dir,'backups')}),{fetchImpl});
+ const runtime=createApp(loadConfig({DATABASE_PATH:path.join(dir,'db.sqlite'),WORKSPACE_DIR:path.join(dir,'workspace'),BACKUP_DIR:path.join(dir,'backups'),...env}),{fetchImpl});
  const server=runtime.app.listen(0,'127.0.0.1');await once(server,'listening');
  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));runtime.db.close();fs.rmSync(dir,{recursive:true,force:true});});
  const base='http://127.0.0.1:'+server.address().port,token=(await(await fetch(base+'/api/console/session')).json()).data.token;
  const response=await fetch(base+'/api/ask/chat',{method:'POST',headers:{'content-type':'application/json','x-dashboard-token':token},body:JSON.stringify({model:'my-ai-fast',messages,...(on===null?{}:{web:on})})});
  const parts=response.ok?(await response.text()).trim().split('\n').map(line=>JSON.parse(line)):[];
- return {status:response.status,parts,out,chats,web:parts.find(p=>p.web)?.web,error:parts.find(p=>p.error)?.error,base};
+ return {status:response.status,parts,out,chats,web:parts.find(p=>p.web)?.web,error:parts.find(p=>p.error)?.error,base,runtime,raw:JSON.stringify(parts),state:await(await fetch(base+'/api/ask/status',{headers:{'x-dashboard-token':token}})).json()};
 }
 
 test('nothing is sent to the internet unless web search is on',async t=>{
@@ -88,4 +90,26 @@ test('searches carry no personal or project details',async t=>{
 test('the Ask page may load secure pictures but still runs only its own code',async t=>{
  const r=await ask(t,{on:false}),policy=(await fetch(r.base+'/ask')).headers.get('content-security-policy');
  assert.match(policy,/default-src 'self'/);assert.match(policy,/img-src 'self' https:/);assert.doesNotMatch(policy,/script-src|frame-src|connect-src|unsafe/);
+});
+const KEY='exa-test-key-123456',withKey={EXA_API_KEY:' '+KEY+' '};
+test('the owner Exa key goes to Exa only and is never shown',async t=>{
+ const r=await ask(t,{env:withKey,messages:[{role:'user',content:'pictures of Mars'}],web:{web_search_exa:()=>mcp(EXA)}});
+ assert.deepEqual(r.out.map(c=>c.host).sort(),['mcp.exa.ai','mcp.parallel.ai']);
+ for(const c of r.out)assert.equal(c.headers['x-api-key'],c.host==='mcp.exa.ai'?KEY:undefined);
+ assert.equal(r.state.data.exaKey,true);assert.doesNotMatch(r.raw+JSON.stringify(r.state)+JSON.stringify(r.chats),/exa-test-key/);
+ assert.ok(privacy.workspaceCredentialValues(r.runtime.team).includes(KEY),'the key is blanked out of saved text');
+});
+test('without a key nothing changes',async t=>{
+ const r=await ask(t,{env:{EXA_API_KEY:'  '},web:{web_search_exa:()=>mcp(EXA)}});
+ assert.equal(r.state.data.exaKey,false);assert.ok(!('x-api-key' in r.out[0].headers));
+});
+for(const [name,code,expected] of [['a wrong key',401,/key was not accepted/],['used-up credit',402,/credit is used up/]])test(name+' is explained while the backup still answers',async t=>{
+ const refuse=()=>mcp('web_search_exa error ('+code+'): refused '+KEY,true),backup=()=>pages([page('https://example.org/b')]);
+ const r=await ask(t,{env:withKey,web:{web_search_exa:refuse,web_search:backup}});
+ assert.equal(r.web.sources[0].url,'https://example.org/b');assert.match(r.web.note,expected);
+ const none=await ask(t,{env:withKey,web:{web_search_exa:refuse}});
+ assert.match(none.error,expected);assert.doesNotMatch(r.raw+none.raw,/exa-test-key/);assert.equal(none.chats.length,0);
+});
+test('a key with stray characters is refused at startup without repeating it',()=>{
+ assert.throws(()=>loadConfig({DATABASE_PATH:'a/db',WORKSPACE_DIR:'b',BACKUP_DIR:'c',EXA_API_KEY:'bad key'}),error=>/EXA_API_KEY/.test(error.message)&&!/bad key/.test(error.message));
 });

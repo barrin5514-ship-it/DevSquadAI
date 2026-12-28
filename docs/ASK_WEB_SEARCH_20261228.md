@@ -19,3 +19,8 @@ Status: VERIFIED for the checks below, on the owner's Windows 11 laptop. Owner a
 - The model is small. It can misread pages or cite the wrong one, so check the links for anything important.
 - Videos open on YouTube; they do not play inside Ask.
 - Losing the internet mid-search was only tested with fixtures.
+## Optional Exa key (added later the same day)
+Status: PARTIALLY VERIFIED. A real, working key has not been tried; the owner adds it.
+- `EXA_API_KEY` in `.env` is read at startup and sent only to Exa. The Ask page is told only whether a key is set. The key joins the list of private values blanked out of saved text.
+- If the key is refused or its credit runs out, Ask says so and uses the backup search.
+- Checks: 5 new tests failed before the change and pass after it. `npm test`: 1,068 tests, 1,066 pass, same 2 older failures. In a throwaway server a made-up key was refused by the real Exa service, Ask explained it, and the backup answered. The live app was restarted without a key.

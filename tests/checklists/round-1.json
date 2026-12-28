@@ -1,0 +1,2450 @@
+[
+ {
+  "id": "REAL-1",
+  "title": "The exact tip calculator failure from December 28",
+  "size": "small",
+  "by": "Claude, from real pauses",
+  "script": {
+   "builder": [
+    null,
+    "noReport"
+   ],
+   "tests": [
+    "fail",
+    "fail"
+   ],
+   "council": [
+    "noFixLabel",
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    "disagree",
+    "disagree",
+    "disagree",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "REAL-2",
+  "title": "Finished and approved build whose Builder described its check instead of naming it",
+  "size": "small",
+  "by": "Claude, from real pauses",
+  "script": {
+   "builder": [
+    "vagueCheckName"
+   ]
+  }
+ },
+ {
+  "id": "REAL-3",
+  "title": "Repair group disagrees on the first failed test",
+  "size": "small",
+  "by": "Claude, from real pauses",
+  "script": {
+   "tests": [
+    "fail"
+   ],
+   "council": [
+    "disagree",
+    "disagree",
+    "disagree",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "REAL-4",
+  "title": "Repair group gives no usable answers at all",
+  "size": "small",
+  "by": "Claude, from real pauses",
+  "script": {
+   "tests": [
+    "fail"
+   ],
+   "council": [
+    "emptyAnswer",
+    "emptyAnswer",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "REAL-5",
+  "title": "Tester finds a bug, then on re-test keeps its own tests and sends no new ones",
+  "size": "small",
+  "by": "Claude, from real pauses",
+  "script": {
+   "tests": [
+    "fail"
+   ],
+   "tester": [
+    null,
+    "noFiles"
+   ]
+  }
+ },
+ {
+  "id": "REAL-6",
+  "title": "Two different test failures in a row with a split group each time",
+  "size": "small",
+  "by": "Claude, from real pauses",
+  "script": {
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "disagree",
+    "disagree",
+    "disagree",
+    "disagree",
+    "disagree",
+    "disagree",
+    "disagree",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "REAL-7",
+  "title": "Brief DeepSeek rate limit at the start",
+  "size": "small",
+  "by": "Claude, from real pauses",
+  "script": {
+   "builder": [
+    "rateLimited"
+   ]
+  }
+ },
+ {
+  "id": "REAL-8",
+  "title": "Reviewer asks for a change and the group disagrees",
+  "size": "small",
+  "by": "Claude, from real pauses",
+  "script": {
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    "disagree",
+    "disagree",
+    "disagree",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "STOP-1",
+  "title": "The same test fails forever: must stop and say so",
+  "size": "small",
+  "by": "Claude",
+  "expect": "pauses",
+  "says": "same problem",
+  "script": {
+   "tests": [
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail",
+    "fail"
+   ]
+  }
+ },
+ {
+  "id": "STOP-2",
+  "title": "The Builder never gives a usable reply: must stop with a reason",
+  "size": "small",
+  "by": "Claude",
+  "expect": "pauses",
+  "says": ".",
+  "script": {
+   "builder": [
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "DS4-001",
+  "title": "Reviewer rejects once then gives garbled diagnosis",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "rejectOnce",
+    "garbled"
+   ],
+   "council": [
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS4-002",
+  "title": "Reviewer rejects twice without reasons",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "rejectWithoutReason",
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "noCauseLabel",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "DS4-003",
+  "title": "Reviewer checks old version then loses review",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "reviewsOldVersion",
+    "reviewMissing"
+   ],
+   "builder": [
+    "cutOff"
+   ]
+  }
+ },
+ {
+  "id": "DS4-004",
+  "title": "Reviewer connection drops then blank report",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "cutOff",
+    "blankReport"
+   ],
+   "smoke": [
+    "fail"
+   ]
+  }
+ },
+ {
+  "id": "DS4-005",
+  "title": "Reviewer long report with extra fields and tester drop",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "longReport",
+    "extraFields"
+   ],
+   "tester": [
+    "cutOff"
+   ]
+  }
+ },
+ {
+  "id": "DS4-006",
+  "title": "Reviewer rejects three times while council labels fail",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "cutOff"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "rejectOnce",
+    "rejectOnce"
+   ],
+   "council": [
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "DS4-007",
+  "title": "Reviewer garbles, rambles, and fences output",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "garbled",
+    "prose",
+    "fenced"
+   ],
+   "council": [
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "DS4-008",
+  "title": "Reviewer rejects then loses review after cut-off",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "noReport"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "reviewMissing",
+    "cutOff"
+   ]
+  }
+ },
+ {
+  "id": "DS4-009",
+  "title": "Smoke and tests hang while reviewer drops",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "hang"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "cutOff",
+    "noReport"
+   ]
+  }
+ },
+ {
+  "id": "DS4-010",
+  "title": "Builder rate-limited, tester cut-off, reviewer rejects",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited"
+   ],
+   "tester": [
+    "cutOff"
+   ],
+   "reviewer": [
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS4-011",
+  "title": "Reviewer empty answer then blank report",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "empty",
+    "blankReport"
+   ],
+   "council": [
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "DS4-012",
+  "title": "Reviewer checks old version twice amid council confusion",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited"
+   ],
+   "reviewer": [
+    "reviewsOldVersion",
+    "reviewsOldVersion",
+    "rejectOnce"
+   ],
+   "council": [
+    "disagree",
+    "noCauseLabel",
+    "noFixLabel",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "DS4-013",
+  "title": "Reviewer returns report object then no report",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tester": [
+    "cutOff"
+   ],
+   "reviewer": [
+    "reportObject",
+    "noReport"
+   ]
+  }
+ },
+ {
+  "id": "DS4-014",
+  "title": "Reviewer rejects twice while council gives empty prose",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "failOther"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "emptyAnswer",
+    "prose",
+    "noConfidence",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "DS4-015",
+  "title": "Reviewer fences output, drops, and loses review",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "cutOff"
+   ],
+   "reviewer": [
+    "fenced",
+    "cutOff",
+    "reviewMissing"
+   ]
+  }
+ },
+ {
+  "id": "DS4-016",
+  "title": "Reviewer long report with extra fields and rejection",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "extraFields",
+    "longReport",
+    "rejectOnce"
+   ],
+   "council": [
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS4-017",
+  "title": "Smoke and tests fail while reviewer garbles and rejects",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "cutOff"
+   ],
+   "smoke": [
+    "failTwo",
+    "hang"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "reviewer": [
+    "garbled",
+    "rejectWithoutReason"
+   ]
+  }
+ },
+ {
+  "id": "DS4-018",
+  "title": "Builder promise breaks, tester gives no evidence, reviewer blank",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "brokenPromise"
+   ],
+   "tester": [
+    "noEvidence"
+   ],
+   "reviewer": [
+    "noReport"
+   ]
+  }
+ },
+ {
+  "id": "DS4-019",
+  "title": "Reviewer blank reports twice with council prose and smoke hang",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "hang"
+   ],
+   "reviewer": [
+    "blankReport",
+    "blankReport",
+    "cutOff"
+   ],
+   "council": [
+    "prose",
+    "prose",
+    "noFixLabel",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "DS4-020",
+  "title": "Reviewer misses review, checks old version, then rejects",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "dropped"
+   ],
+   "reviewer": [
+    "reviewMissing",
+    "reviewsOldVersion",
+    "rejectOnce"
+   ]
+  }
+ },
+ {
+  "id": "DS1-021",
+  "title": "Builder sends chatty nothing",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "garbled",
+    "empty",
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "DS1-022",
+  "title": "Builder hides files in a map",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesAsMap",
+    "noFiles",
+    "filesMissing"
+   ]
+  }
+ },
+ {
+  "id": "DS1-023",
+  "title": "Builder fences and omits files",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "fenced",
+    "noFiles",
+    "fileTextMissing"
+   ]
+  }
+ },
+ {
+  "id": "DS1-024",
+  "title": "Builder names wrong and cuts off",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "wrongName",
+    "cutOff",
+    "noFiles"
+   ]
+  }
+ },
+ {
+  "id": "DS1-025",
+  "title": "Builder writes outside and repeats file",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "outsidePath",
+    "sameFileTwice",
+    "noFiles"
+   ]
+  }
+ },
+ {
+  "id": "DS1-026",
+  "title": "Builder reports object instead of code",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "reportObject",
+    "nullFields",
+    "noFiles"
+   ]
+  }
+ },
+ {
+  "id": "DS1-027",
+  "title": "Builder overfills report fields",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "longReport",
+    "extraFields",
+    "reportObject"
+   ]
+  }
+ },
+ {
+  "id": "DS1-028",
+  "title": "Builder asks to read only",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesAndReadRequest",
+    "onlyReadRequests",
+    "noFiles"
+   ]
+  }
+ },
+ {
+  "id": "DS1-029",
+  "title": "Builder promises then drops",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "brokenPromise",
+    "dropped",
+    "noReport"
+   ]
+  }
+ },
+ {
+  "id": "DS1-030",
+  "title": "Builder returns blank and no review",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "blankReport",
+    "noReview",
+    "noFiles"
+   ]
+  }
+ },
+ {
+  "id": "DS1-031",
+  "title": "Builder leaks password and evidence",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "passwordInCode",
+    "noEvidence",
+    "noFiles"
+   ]
+  }
+ },
+ {
+  "id": "DS1-032",
+  "title": "Builder no boundary and vague check",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "noBoundary",
+    "vagueCheckName",
+    "noFiles"
+   ]
+  }
+ },
+ {
+  "id": "DS1-033",
+  "title": "Builder long plan with no files",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "longPlan",
+    "noFiles",
+    "cutOff"
+   ]
+  }
+ },
+ {
+  "id": "DS1-034",
+  "title": "Builder rate limited then garbled",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited",
+    "garbled",
+    "noFiles"
+   ]
+  }
+ },
+ {
+  "id": "DS1-035",
+  "title": "Builder fenced plus smoke hang",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "fenced",
+    "noFiles"
+   ],
+   "smoke": [
+    "hang",
+    "fail"
+   ]
+  }
+ },
+ {
+  "id": "DS1-036",
+  "title": "Builder files missing plus tester no files",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesMissing",
+    "noFiles"
+   ],
+   "tester": [
+    "noFiles",
+    "reportObject"
+   ]
+  }
+ },
+ {
+  "id": "DS1-037",
+  "title": "Builder empty prose plus tests fail twice",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "empty",
+    "prose"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ]
+  }
+ },
+ {
+  "id": "DS1-038",
+  "title": "Builder report object plus reviewer rejects old",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "reportObject",
+    "noFiles"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "reviewsOldVersion"
+   ]
+  }
+ },
+ {
+  "id": "DS1-039",
+  "title": "Builder no boundary plus council confusion",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "noBoundary",
+    "noFiles",
+    "vagueCheckName"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "emptyAnswer",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "DS1-040",
+  "title": "Builder wrong name plus smoke and tester faults",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "wrongName",
+    "noFiles",
+    "fileTextMissing"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "cutOff"
+   ]
+  }
+ },
+ {
+  "id": "DS2-041",
+  "title": "Tester loses files before failing tests",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "cutOff"
+   ],
+   "tester": [
+    "noFiles",
+    "filesMissing"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ]
+  }
+ },
+ {
+  "id": "DS2-042",
+  "title": "Tester reports fields while tests keep failing",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "brokenPromise"
+   ],
+   "tester": [
+    "reportObject",
+    "extraFields"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "council": [
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS2-043",
+  "title": "Smoke fails and tester gives no evidence",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "rateLimited"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "noEvidence"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "DS2-044",
+  "title": "Tester blank report then hangs tests",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "dropped",
+    "dropped"
+   ],
+   "tester": [
+    "blankReport",
+    "noEvidence"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "council": [
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "DS2-045",
+  "title": "Tester writes outside path and only reads",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "filesMissing"
+   ],
+   "smoke": [
+    "hang"
+   ],
+   "tester": [
+    "outsidePath",
+    "onlyReadRequests"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "council": [
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "DS2-046",
+  "title": "Tester cuts off so report goes missing",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "cutOff"
+   ],
+   "tester": [
+    "cutOff",
+    "noReport"
+   ],
+   "tests": [
+    "failOther"
+   ],
+   "reviewer": [
+    "reviewsOldVersion"
+   ]
+  }
+ },
+ {
+  "id": "DS2-047",
+  "title": "Tester file text missing and garbled tests fail twice",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "dropped"
+   ],
+   "tester": [
+    "fileTextMissing",
+    "garbled"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "council": [
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "DS2-048",
+  "title": "Smoke fails twice and reviewer rejects without reason",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "rateLimited"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "prose"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "rejectWithoutReason"
+   ]
+  }
+ },
+ {
+  "id": "DS2-049",
+  "title": "Tester fences output and builder loses files",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "noFiles"
+   ],
+   "tester": [
+    "fenced"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS2-050",
+  "title": "Null fields then extra fields with hanging tests",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "cutOff"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "nullFields",
+    "extraFields"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS2-051",
+  "title": "Tester skips review and evidence while builder breaks promise",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "brokenPromise"
+   ],
+   "tester": [
+    "noReview",
+    "noEvidence"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "noReport"
+   ],
+   "council": [
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "DS2-052",
+  "title": "Long reports and repeated failing test runs",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "longReport"
+   ],
+   "smoke": [
+    "failOther"
+   ],
+   "tester": [
+    "longReport"
+   ],
+   "tests": [
+    "fail",
+    "failTwo"
+   ],
+   "council": [
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "DS2-053",
+  "title": "Tester repeats report objects while builder writes same file twice",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "sameFileTwice"
+   ],
+   "tester": [
+    "reportObject",
+    "reportObject"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "rejectWithoutReason"
+   ]
+  }
+ },
+ {
+  "id": "DS2-054",
+  "title": "Tester empty answer with hanging smoke",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "nullFields"
+   ],
+   "smoke": [
+    "hang"
+   ],
+   "tester": [
+    "empty"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "council": [
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "DS2-055",
+  "title": "Tester loses files and reports object after dropped fix",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "dropped",
+    "rateLimited"
+   ],
+   "tester": [
+    "noFiles",
+    "filesMissing",
+    "reportObject"
+   ],
+   "tests": [
+    "fail",
+    "failOther"
+   ],
+   "council": [
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS2-056",
+  "title": "Long tester report with extra fields and rejected fix",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "cutOff"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "longReport",
+    "extraFields"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "rejectOnce"
+   ]
+  }
+ },
+ {
+  "id": "DS2-057",
+  "title": "Tester missing report then blank report before review missing",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "brokenPromise"
+   ],
+   "tester": [
+    "noReport",
+    "blankReport"
+   ],
+   "tests": [
+    "failTwo"
+   ],
+   "reviewer": [
+    "reviewMissing"
+   ],
+   "council": [
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "DS2-058",
+  "title": "Tester empty prose with failing tests and no evidence fix",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "noEvidence"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "empty",
+    "prose"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "council": [
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "DS2-059",
+  "title": "Tester loses files and cuts off while tests hang",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "rateLimited"
+   ],
+   "tester": [
+    "noFiles",
+    "cutOff"
+   ],
+   "tests": [
+    "hang"
+   ],
+   "reviewer": [
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "DS2-060",
+  "title": "Tester only reads and misses file text after dropped fix",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "dropped"
+   ],
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "fileTextMissing",
+    "onlyReadRequests"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS5-061",
+  "title": "Tests keep surfacing fresh failures",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "dropped",
+    "brokenPromise",
+    "wrongName"
+   ],
+   "smoke": [
+    "fail",
+    "failOther"
+   ],
+   "tester": [
+    "noEvidence",
+    "fileTextMissing"
+   ],
+   "tests": [
+    "fail",
+    "failOther",
+    "failTwo",
+    "hang",
+    "fail",
+    "failOther"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "emptyAnswer",
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "DS5-062",
+  "title": "New test failures after each repair",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "rateLimited",
+    "cutOff",
+    "filesMissing"
+   ],
+   "smoke": [
+    "hang",
+    "fail"
+   ],
+   "tester": [
+    "garbled",
+    "empty",
+    "noReport"
+   ],
+   "tests": [
+    "failTwo",
+    "fail",
+    "failOther",
+    "failTwo",
+    "fail",
+    "failOther"
+   ],
+   "reviewer": [
+    "rejectWithoutReason",
+    "cutOff"
+   ],
+   "council": [
+    "noCauseLabel",
+    "noConfidence",
+    "garbled",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "DS5-063",
+  "title": "Smoke passes but tests find more",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesAsMap",
+    "extraFields",
+    "nullFields"
+   ],
+   "smoke": [
+    "failTwo"
+   ],
+   "tester": [
+    "reportObject",
+    "longReport",
+    "extraFields"
+   ],
+   "tests": [
+    "fail",
+    "failOther",
+    "hang",
+    "fail",
+    "failOther",
+    "hang"
+   ],
+   "reviewer": [
+    "blankReport",
+    "noReport"
+   ],
+   "council": [
+    "noFixLabel",
+    "emptyAnswer",
+    "noCauseLabel",
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "DS5-064",
+  "title": "Repeated test runs with broken files",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "fenced",
+    "noFiles",
+    "outsidePath"
+   ],
+   "smoke": [
+    "fail",
+    "hang"
+   ],
+   "tester": [
+    "outsidePath",
+    "onlyReadRequests",
+    "fileTextMissing"
+   ],
+   "tests": [
+    "fail",
+    "failTwo",
+    "failOther",
+    "fail",
+    "failTwo",
+    "failOther"
+   ],
+   "reviewer": [
+    "reportObject",
+    "longReport"
+   ],
+   "council": [
+    "disagree",
+    "noConfidence",
+    "noFixLabel",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "DS5-065",
+  "title": "Tests hang then find unrelated failures",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "sameFileTwice",
+    "passwordInCode",
+    "longPlan"
+   ],
+   "smoke": [
+    "hang",
+    "failOther"
+   ],
+   "tester": [
+    "noFiles",
+    "filesMissing",
+    "cutOff"
+   ],
+   "tests": [
+    "hang",
+    "fail",
+    "failOther",
+    "hang",
+    "fail",
+    "failOther"
+   ],
+   "reviewer": [
+    "reviewsOldVersion",
+    "rejectOnce",
+    "empty"
+   ],
+   "council": [
+    "noCauseLabel",
+    "prose",
+    "emptyAnswer",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "DS5-066",
+  "title": "Repairs uncover new test faults",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "onlyReadRequests",
+    "noEvidence",
+    "blankReport"
+   ],
+   "smoke": [
+    "fail",
+    "failTwo",
+    "failOther"
+   ],
+   "tester": [
+    "fenced",
+    "nullFields",
+    "noReview"
+   ],
+   "tests": [
+    "failOther",
+    "failTwo",
+    "fail",
+    "failOther",
+    "failTwo",
+    "fail"
+   ],
+   "reviewer": [
+    "cutOff",
+    "blankReport"
+   ],
+   "council": [
+    "garbled",
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS5-067",
+  "title": "Test suite flaps after every fix",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "noBoundary",
+    "vagueCheckName",
+    "fileTextMissing"
+   ],
+   "smoke": [
+    "failTwo",
+    "hang"
+   ],
+   "tester": [
+    "empty",
+    "prose",
+    "reportObject"
+   ],
+   "tests": [
+    "fail",
+    "fail",
+    "failOther",
+    "failOther",
+    "failTwo",
+    "hang"
+   ],
+   "reviewer": [
+    "extraFields",
+    "noReport",
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "prose",
+    "noConfidence",
+    "emptyAnswer",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "DS5-068",
+  "title": "Council confusion plus new test failures",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "reportObject",
+    "longReport",
+    "noReport"
+   ],
+   "smoke": [
+    "failOther",
+    "fail"
+   ],
+   "tester": [
+    "extraFields",
+    "noEvidence",
+    "garbled"
+   ],
+   "tests": [
+    "failTwo",
+    "failOther",
+    "fail",
+    "hang",
+    "failTwo",
+    "failOther"
+   ],
+   "reviewer": [
+    "rejectOnce",
+    "reviewsOldVersion",
+    "cutOff"
+   ],
+   "council": [
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "DS5-069",
+  "title": "Slow loop of smoke and test failures",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "filesAndReadRequest",
+    "wrongName",
+    "brokenPromise"
+   ],
+   "smoke": [
+    "hang",
+    "fail",
+    "failOther"
+   ],
+   "tester": [
+    "fileTextMissing",
+    "noReport",
+    "blankReport"
+   ],
+   "tests": [
+    "fail",
+    "failTwo",
+    "hang",
+    "fail",
+    "failTwo",
+    "hang"
+   ],
+   "reviewer": [
+    "noReport",
+    "reportObject"
+   ],
+   "council": [
+    "emptyAnswer",
+    "prose",
+    "disagree",
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS5-070",
+  "title": "Every repair triggers another test round",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    "dropped",
+    "outsidePath",
+    "cutOff",
+    "rateLimited"
+   ],
+   "smoke": [
+    "fail",
+    "failOther",
+    "failTwo"
+   ],
+   "tester": [
+    "garbled",
+    "fenced",
+    "longReport"
+   ],
+   "tests": [
+    "failOther",
+    "fail",
+    "hang",
+    "failOther",
+    "fail",
+    "hang"
+   ],
+   "reviewer": [
+    "blankReport",
+    "extraFields",
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "noCauseLabel",
+    "noConfidence",
+    "garbled",
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "DS3-071",
+  "title": "Smoke fail, council disagrees",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "fail"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "DS3-072",
+  "title": "Tests fail, empty council answers",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "tests": [
+    "fail"
+   ],
+   "council": [
+    "emptyAnswer",
+    "garbled",
+    "prose",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "DS3-073",
+  "title": "Reviewer reject, bad synthesis",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    null,
+    null,
+    null,
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS3-074",
+  "title": "Smoke and tests fail, council confused",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "fail"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "council": [
+    "disagree",
+    "noConfidence",
+    "emptyAnswer",
+    "prose",
+    null,
+    null,
+    null,
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "DS3-075",
+  "title": "Repeated smoke and test failures",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "fail",
+    null,
+    "failOther"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "council": [
+    "garbled",
+    "noCauseLabel",
+    "prose",
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "DS3-076",
+  "title": "Tester output bad, council empty",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "fail"
+   ],
+   "tester": [
+    "noReport"
+   ],
+   "council": [
+    "noFixLabel",
+    "emptyAnswer",
+    "garbled",
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "DS3-077",
+  "title": "Two failed checks, bad second synthesis",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "fail"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "council": [
+    "disagree",
+    "emptyAnswer",
+    "prose",
+    "garbled",
+    null,
+    null,
+    null,
+    "noFixLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS3-078",
+  "title": "Reviewer old version, council no reason",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "reviewer": [
+    "reviewsOldVersion"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "DS3-079",
+  "title": "Smoke hang, council loses labels",
+  "size": "small",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "hang"
+   ],
+   "council": [
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "DS3-080",
+  "title": "Long cascade with bad councils",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "smoke": [
+    "fail",
+    "failOther"
+   ],
+   "tests": [
+    "fail"
+   ],
+   "reviewer": [
+    "rejectOnce"
+   ],
+   "council": [
+    "disagree",
+    "noFixLabel",
+    "noCauseLabel",
+    "noConfidence",
+    "emptyAnswer",
+    "garbled",
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "DS5-081",
+  "title": "Builder prose and missing files with late council doubt",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "prose",
+    null,
+    "filesMissing",
+    null,
+    "reportObject",
+    null,
+    "longReport"
+   ],
+   "smoke": [
+    null,
+    "fail"
+   ],
+   "tester": [
+    null,
+    "noFiles",
+    null,
+    "reportObject"
+   ],
+   "tests": [
+    null,
+    "fail",
+    null,
+    "hang"
+   ],
+   "reviewer": [
+    null,
+    "reviewsOldVersion",
+    null,
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "disagree",
+    null,
+    "noFixLabel",
+    null,
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "DS5-082",
+  "title": "Long plan cut off then tester evidence gaps",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "longPlan",
+    null,
+    "cutOff",
+    null,
+    "noReport",
+    null,
+    "blankReport"
+   ],
+   "smoke": [
+    null,
+    "failOther",
+    null,
+    "hang"
+   ],
+   "tester": [
+    null,
+    "noEvidence",
+    null,
+    "longReport"
+   ],
+   "tests": [
+    null,
+    "failOther"
+   ],
+   "reviewer": [
+    null,
+    "noReport",
+    null,
+    "reviewMissing"
+   ],
+   "council": [
+    "noCauseLabel",
+    null,
+    "emptyAnswer",
+    null,
+    "garbled"
+   ]
+  }
+ },
+ {
+  "id": "DS5-083",
+  "title": "Files as map and password leak slow repair loop",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "filesAsMap",
+    null,
+    "passwordInCode",
+    null,
+    "filesAndReadRequest",
+    null,
+    "onlyReadRequests"
+   ],
+   "smoke": [
+    null,
+    "failTwo"
+   ],
+   "tester": [
+    null,
+    "outsidePath",
+    null,
+    "nullFields"
+   ],
+   "tests": [
+    null,
+    "failTwo",
+    null,
+    "hang"
+   ],
+   "reviewer": [
+    null,
+    "extraFields",
+    null,
+    "blankReport"
+   ],
+   "council": [
+    "noConfidence",
+    null,
+    "disagree",
+    null,
+    "prose"
+   ]
+  }
+ },
+ {
+  "id": "DS5-084",
+  "title": "Boundary missing and same file twice with reviewer stale",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "noBoundary",
+    null,
+    "sameFileTwice",
+    null,
+    "wrongName",
+    null,
+    "brokenPromise"
+   ],
+   "smoke": [
+    null,
+    "hang"
+   ],
+   "tester": [
+    null,
+    "noReview",
+    null,
+    "fileTextMissing"
+   ],
+   "tests": [
+    null,
+    "fail",
+    null,
+    "failOther"
+   ],
+   "reviewer": [
+    null,
+    "reviewsOldVersion",
+    null,
+    "rejectOnce"
+   ],
+   "council": [
+    "noFixLabel",
+    null,
+    "noCauseLabel",
+    null,
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "DS5-085",
+  "title": "Rate limited builder and vague checks with smoke retries",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "rateLimited",
+    null,
+    "vagueCheckName",
+    null,
+    "extraFields",
+    null,
+    "nullFields"
+   ],
+   "smoke": [
+    null,
+    "fail",
+    null,
+    "failOther"
+   ],
+   "tester": [
+    null,
+    "extraFields",
+    null,
+    "noReport"
+   ],
+   "tests": [
+    null,
+    "failTwo"
+   ],
+   "reviewer": [
+    null,
+    "longReport",
+    null,
+    "cutOff"
+   ],
+   "council": [
+    "emptyAnswer",
+    null,
+    "noConfidence",
+    null,
+    "disagree"
+   ]
+  }
+ },
+ {
+  "id": "DS5-086",
+  "title": "Dropped file text and fenced replies confuse tester",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "dropped",
+    null,
+    "fileTextMissing",
+    null,
+    "noEvidence",
+    null,
+    "fenced"
+   ],
+   "smoke": [
+    null,
+    "failOther"
+   ],
+   "tester": [
+    null,
+    "fenced",
+    null,
+    "noFiles"
+   ],
+   "tests": [
+    null,
+    "hang",
+    null,
+    "fail"
+   ],
+   "reviewer": [
+    null,
+    "fenced",
+    null,
+    "noReport"
+   ],
+   "council": [
+    "garbled",
+    null,
+    "noFixLabel",
+    null,
+    "emptyAnswer"
+   ]
+  }
+ },
+ {
+  "id": "DS5-087",
+  "title": "Outside path files and empty tester answer before synthesis",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "outsidePath",
+    null,
+    "onlyReadRequests",
+    null,
+    "noReview",
+    null,
+    "longReport"
+   ],
+   "smoke": [
+    null,
+    "fail",
+    null,
+    "failTwo"
+   ],
+   "tester": [
+    null,
+    "empty",
+    null,
+    "extraFields"
+   ],
+   "tests": [
+    null,
+    "failOther",
+    null,
+    "hang"
+   ],
+   "reviewer": [
+    null,
+    "empty",
+    null,
+    "extraFields"
+   ],
+   "council": [
+    "noCauseLabel",
+    null,
+    "prose",
+    null,
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "DS5-088",
+  "title": "Garbled builder and report object with council labels missing",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "garbled",
+    null,
+    "reportObject",
+    null,
+    "noBoundary",
+    null,
+    "brokenPromise"
+   ],
+   "smoke": [
+    null,
+    "failTwo"
+   ],
+   "tester": [
+    null,
+    "garbled",
+    null,
+    "reportObject"
+   ],
+   "tests": [
+    null,
+    "fail",
+    null,
+    "failOther"
+   ],
+   "reviewer": [
+    null,
+    "garbled",
+    null,
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "noFixLabel",
+    null,
+    "disagree",
+    null,
+    "noCauseLabel"
+   ]
+  }
+ },
+ {
+  "id": "DS5-089",
+  "title": "Empty builder and tester files missing with late hang",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "empty",
+    null,
+    "noFiles",
+    null,
+    "filesMissing",
+    null,
+    "nullFields"
+   ],
+   "smoke": [
+    null,
+    "hang",
+    null,
+    "fail"
+   ],
+   "tester": [
+    null,
+    "filesMissing",
+    null,
+    "nullFields"
+   ],
+   "tests": [
+    null,
+    "fail",
+    null,
+    "failTwo"
+   ],
+   "reviewer": [
+    null,
+    "prose",
+    null,
+    "reviewMissing"
+   ],
+   "council": [
+    "prose",
+    null,
+    "emptyAnswer",
+    null,
+    "noConfidence"
+   ]
+  }
+ },
+ {
+  "id": "DS5-090",
+  "title": "Builder no report and reviewer reject once in long recovery",
+  "size": "long",
+  "by": "DeepSeek",
+  "script": {
+   "builder": [
+    null,
+    "noReport",
+    null,
+    "blankReport",
+    null,
+    "noReview",
+    null,
+    "cutOff"
+   ],
+   "smoke": [
+    null,
+    "fail",
+    null,
+    "hang"
+   ],
+   "tester": [
+    null,
+    "noReport",
+    null,
+    "blankReport"
+   ],
+   "tests": [
+    null,
+    "failOther",
+    null,
+    "failTwo"
+   ],
+   "reviewer": [
+    null,
+    "rejectOnce",
+    null,
+    "rejectWithoutReason"
+   ],
+   "council": [
+    "noConfidence",
+    null,
+    "garbled",
+    null,
+    "disagree"
+   ]
+  }
+ }
+]

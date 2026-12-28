@@ -247,6 +247,7 @@ body.studio-app{--studio-base:#0c0e17;--studio-panel:#11141f;--studio-line:#2c30
 .chat-first .chat-live-activity:empty{display:none}.chat-first .chat-live-activity{flex:none;border:0;border-top:1px solid #303649;padding:10px 0 0;margin:0;font-size:12px}
 .chat-first .chat-live-activity p{font-size:11px;margin:2px 0;line-height:1.5;color:#b9b2d5}
 .chat-first .chat-notice{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;margin:10px 12px 0;background:#29251d;border:1px solid #766237;border-radius:8px}
+.folder-notice{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px;margin:10px 12px 0;background:#29251d;border:1px solid #766237;border-radius:8px}.folder-notice p{flex:1;min-width:0;margin:0;font-size:12px;line-height:1.5;color:#f5dfac}
 .chat-first .chat-notice[hidden]{display:none}.chat-first .chat-notice-label{flex:1;min-width:0;margin:0;font-size:12px;line-height:1.5;color:#f5dfac}
 .chat-first .chat-notice button{font-size:11px;padding:4px 7px;white-space:nowrap;min-height:28px}
 .chat-first .message-composer{display:flex;flex-direction:column;flex:0 0 auto;min-width:0;min-height:0;max-height:none;margin:0 12px 12px;padding:10px 12px;gap:6px;border:1px solid #6d588f;border-radius:12px;background:#1a2131;overflow:visible;box-shadow:0 0 0 1px #171926}
@@ -360,6 +361,18 @@ body.studio-app{--studio-base:#0c0e17;--studio-panel:#11141f;--studio-line:#2c30
 .owner-question{border:1px solid #8a6a35;background:#241d13;border-radius:8px;padding:10px;display:grid;gap:7px}.owner-question h3{margin:0;font-size:13px;color:#f0d7a8}.owner-question textarea{min-height:54px}.owner-question button{width:fit-content}
 
 .plan-progress{border:1px solid #414c68;border-radius:8px;padding:9px;margin-top:8px;background:#151b2a}.plan-progress h3{font-size:12px;margin:0 0 5px;color:#d9c8ff}.plan-progress p{margin:2px 0;font-size:11px}
+dialog.ai-draft {width:min(38rem,94vw);max-height:85vh;overflow:auto}
+.ai-draft .action-dialog-body,.ai-draft section,.ai-draft details[open] {display:grid;gap:.75rem;min-width:0}
+.ai-draft pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto;padding:.75rem;background:#111826;color:#edf4ff;border-radius:8px}
+.ai-draft select {max-width:100%;min-width:0;width:100%}
+.ai-draft summary {cursor:pointer}
+.ai-draft [hidden] {display:none!important}
+.message-composer .send-provider {width:auto;max-width:10rem;min-height:32px;padding:4px 8px;border-radius:7px;font:inherit}
+.message-composer.single-provider > .composer-help:not(.provider-notice),.message-composer .provider-notice[hidden]{display:none}
+.message-composer .provider-notice {line-height:1.45;overflow-wrap:anywhere}
+.provider-files pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto}
+.chat-first .message-composer.single-provider:not(.composer-minimized) > .provider-notice:not([hidden]){display:block;font-size:12px!important;color:#ccd6ef}
+
 /* Progress card: one calm summary per run; every record stays under technical details. */
 .run-card{flex:none;border:1px solid #393653;border-radius:12px;background:#181526;padding:16px 18px;margin:0 0 18px;max-width:80ch}
 .run-card[data-latest=false],.run-card[data-outcome=none]{padding:9px 14px;background:transparent}

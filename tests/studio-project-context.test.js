@@ -7,7 +7,7 @@ import {createApp} from '../src/app.js';
 import {loadConfig} from '../src/config/index.js';
 import {StudioProjectContext} from '../src/services/studio-project-context.js';
 
-const target='src/z-rule.mjs', rule='export const multiplier = 37;';
+const target='src/z-rule.mjs', rule='export const multiplier = 37;'+' // detail'.repeat(700);
 
 function fixture(t,worker){
  const folder=fs.mkdtempSync(path.join(os.tmpdir(),'studio-project-context-'));
@@ -20,6 +20,7 @@ function fixture(t,worker){
  const repo=studio.root(project.id);
  for(let i=0;i<6;i++)fs.writeFileSync(repo.resolve('a-guide-'+i+'.txt'),'Documentation. '.repeat(320));
  fs.mkdirSync(repo.resolve('src'));
+ for(let i=0;i<12;i++)fs.writeFileSync(repo.resolve('src/a-part-'+i+'.mjs'),'// filler code '.repeat(320));
  fs.writeFileSync(repo.resolve(target),rule);
  return {studio,project,repo,folder,runtime};
 }
@@ -122,4 +123,116 @@ test('a Builder cannot replace the npm script that the owner authorized for the 
  assert.match(done.state.failure.message,/test script changed/);
  assert.equal(tests,0);
  assert.equal(done.executions.filter(execution=>execution.phase==='tester').length,0);
+});
+
+test('every saved build step gets its own file reads',async t=>{
+ const steps=['One','Two','Three','Four'];let reads=0;
+ const {studio,project}=fixture(t,{async call(agent,packet){
+  if(packet.phase==='builder'){
+   if((packet.contextResults||[]).length<2){reads++;return {report:'Reading.',files:[],review:null,contextRequests:[{operation:'read',path:target}]};}
+   const n=studio.get(packet.chatId).state.plan?.current??0;
+   return {report:'Step '+n,files:[{path:'src/step-'+n+'.mjs',content:'export const n='+n+';'},{path:'builder.test.mjs',content:'// smoke '+n}],methodEvidence:{requirements:['Four modules'],acceptanceCriteria:['All modules work'],steps,mainCheck:'main',dataBoundary:'Disposable files only.'}};
+  }
+  if(packet.phase==='tester')return {report:'Tests.',methodEvidence:{testPlan:'Independent checks.',failureCheck:'main'},files:[{path:'app.test.mjs',content:'// independent'}]};
+  return {report:'Reviewed.',files:[],review:{...packet.reviewBinding,decision:'approved',summary:'Reviewed.',findings:[]}};
+ },async tests(){return {executed:true,passed:true,exitCode:0,count:1,failed:0,summary:'Simulated runner evidence',names:[{name:'main',passed:true}]};}});
+ const chat=studio.create(project.id,'Build a full-stack shop app with four modules.'),proposal=studio.runScope.sendProposal(chat.id);
+ const job=studio.start(project.id,{chatId:chat.id,requestId:'step-reads',proposalHash:proposal.hash,expectedVersion:proposal.version},{requireTeamProposal:true});
+ await studio.drive(job.id,studio.active.get(job.id));
+ const done=studio.detail(job.id);
+ assert.equal(done.status,'awaiting_owner',JSON.stringify(done.state.failure));
+ assert.equal(done.state.plan.items.length,4);assert.equal(reads,8);
+ assert.equal(done.executions.filter(e=>e.phase==='builder'&&e.status==='failed').length,0);
+});
+
+const method={requirements:['Four modules'],acceptanceCriteria:['All modules work'],steps:['Data','Server','Pages','Checks'],mainCheck:'main',dataBoundary:'Disposable files only.'};
+const passing={executed:true,passed:true,exitCode:0,count:1,failed:0,summary:'Simulated runner evidence',names:[{name:'main',passed:true}]};
+const reviewed=packet=>({report:'Reviewed.',files:[],review:{...packet.reviewBinding,decision:'approved',summary:'Reviewed.',findings:[]}});
+const tested=()=>({report:'Tests.',methodEvidence:{testPlan:'Independent checks.',failureCheck:'main'},files:[{path:'app.test.mjs',content:'// independent'}]});
+async function build(f,requestId){
+ const chat=f.studio.create(f.project.id,'Build a full-stack shop app with four modules.'),proposal=f.studio.runScope.sendProposal(chat.id);
+ const job=f.studio.start(f.project.id,{chatId:chat.id,requestId,proposalHash:proposal.hash,expectedVersion:proposal.version},{requireTeamProposal:true});
+ await f.studio.drive(job.id,f.studio.active.get(job.id));
+ return f.studio.detail(job.id);
+}
+
+test('each Builder step sees the complete files saved by the earlier steps',async t=>{
+ // Sizes match the live bike shop build, where step 3 saw only 3 of 10 files.
+ const saved={'public/app.js':1962,'public/index.html':3906,'public/styles.css':3906,'src/auth.js':1641,'src/db.js':2491,'src/server.js':9155},seen=[];
+ const f=fixture(t,{async call(agent,packet){
+  if(packet.phase==='tester')return tested();
+  if(packet.phase==='reviewer')return reviewed(packet);
+  const n=f.studio.get(packet.chatId).state.plan?.current??0;seen.push(packet.files.map(file=>file.path));
+  const files=n===0?Object.entries(saved).map(([path,size])=>({path,content:'// '+path+' '+'x'.repeat(size)})):[{path:'src/step-'+n+'.mjs',content:'export const n='+n+';'}];
+  return {report:'Step '+n,files:[...files,{path:'builder.test.mjs',content:'// smoke '+n}],methodEvidence:method};
+ },async tests(){return structuredClone(passing);}});
+ for(const name of f.repo.list().filter(name=>/a-guide|a-part/.test(name)))fs.unlinkSync(f.repo.resolve(name));
+ const done=await build(f,'sees-earlier-files');
+ assert.equal(done.status,'awaiting_owner',JSON.stringify(done.state.failure));
+ assert.equal(seen.length,4);
+ for(const paths of seen.slice(1))for(const name of Object.keys(saved))assert.ok(paths.includes(name),name+' was hidden from a later step');
+});
+
+test('files too large for the excerpt are still described by their exports and routes',t=>{
+ const {studio,repo}=fixture(t,{});
+ fs.writeFileSync(repo.resolve('src/z-big.mjs'),"export function saveOrder(){}\nexport { openStore };\nif(path==='/api/orders')x();\n"+'// pad\n'.repeat(9000));
+ const first=new StudioProjectContext(studio,repo,repo.fileHashes()).initial(2);
+ assert.ok(!first.files.some(file=>file.path==='src/z-big.mjs'));
+ const entry=first.projectContext.outline.find(item=>item.path==='src/z-big.mjs');
+ assert.deepEqual(entry.exports,['saveOrder','openStore']);assert.deepEqual(entry.routes,['/api/orders']);
+});
+
+test('a Tester may include its plan while asking to read files',async t=>{
+ let asked=false;
+ const f=fixture(t,{async call(agent,packet){
+  if(packet.phase==='builder')return {report:'Built.',files:[{path:'app.mjs',content:'export const n='+(f.studio.get(packet.chatId).state.plan?.current??0)},{path:'builder.test.mjs',content:'// smoke'}],methodEvidence:method};
+  if(packet.phase==='reviewer')return reviewed(packet);
+  if(!asked){asked=true;return {report:'BLOCKED pending files.',files:[],review:null,methodEvidence:{testPlan:['Check the page.']},contextRequests:[{operation:'read',path:target}]};}
+  assert.ok(packet.contextResults.flat().some(item=>item.content===rule));
+  return tested();
+ },async tests(){return structuredClone(passing);}});
+ const done=await build(f,'plan-with-read');
+ assert.equal(done.status,'awaiting_owner',JSON.stringify(done.state.failure));
+});
+
+test('a finished multi-step build that cannot start goes back to the Builder before the Tester',async t=>{
+ const phases=[],problems=[];let checks=0;
+ const f=fixture(t,{async call(agent,packet){
+  phases.push(packet.phase);
+  if(packet.phase==='tester')return tested();
+  if(packet.phase==='reviewer')return reviewed(packet);
+  problems.push(packet.problems||[]);
+  // Only the first step names the main check, as in the live build.
+  return {report:'Built.',files:[{path:'app.mjs',content:'export const n='+phases.length},{path:'builder.test.mjs',content:'// smoke'}],methodEvidence:phases.length===1?method:null};
+ },async tests(_root,_signal,_event,options){
+  if(options.builderSmoke&&++checks===1)return {executed:true,passed:false,exitCode:1,count:1,failed:0,summary:'The app did not start.',failures:['The app did not start: missing export createRepairRequest'],names:[{name:'main',passed:true}]};
+  return structuredClone(passing);
+ }});
+ const done=await build(f,'start-check');
+ assert.deepEqual(phases,['builder','builder','builder','builder','builder','tester','reviewer']);
+ assert.ok(problems.at(-1).some(text=>text.includes('createRepairRequest')));
+ assert.equal(checks,2);assert.equal(done.status,'awaiting_owner',JSON.stringify(done.state.failure));
+ assert.equal(done.state.builderVerification.passed,true);
+});
+
+test('the first Builder reply is asked for one step only, and later steps are not asked to plan again',async t=>{
+ const asked=[];
+ const f=fixture(t,{async call(agent,packet){
+  if(packet.phase==='tester')return tested();
+  if(packet.phase==='reviewer')return reviewed(packet);
+  asked.push(packet.methodInstructions);
+  return {report:'Built.',files:[{path:'app.mjs',content:'export const n='+asked.length},{path:'builder.test.mjs',content:'// smoke'}],methodEvidence:asked.length===1?method:null};
+ },async tests(){return structuredClone(passing);}});
+ const done=await build(f,'one-step-first');
+ assert.equal(done.status,'awaiting_owner',JSON.stringify(done.state.failure));
+ assert.equal(asked.length,4);
+ assert.match(asked[0],/only the first step/i);assert.doesNotMatch(asked[0],/implement it now/i);
+ for(const text of asked.slice(1)){assert.doesNotMatch(text,/first step/i);assert.match(text,/plan is already saved/i);}
+});
+
+test('the outline also describes files that use module.exports',t=>{
+ const {studio,repo}=fixture(t,{});
+ fs.writeFileSync(repo.resolve('src/z-old.js'),"function isSignedIn(){}\nmodule.exports = {\n  isSignedIn,\n  signIn: isSignedIn,\n};\nexports.extra = 1;\n"+'// pad\n'.repeat(9000));
+ const entry=new StudioProjectContext(studio,repo,repo.fileHashes()).initial(2).projectContext.outline.find(item=>item.path==='src/z-old.js');
+ assert.deepEqual(entry.exports,['isSignedIn','signIn','extra']);
 });

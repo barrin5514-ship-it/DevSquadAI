@@ -67,7 +67,7 @@ test('real Windows MXC executes npm test with installed dependencies, then requi
  assert.equal(f.events.filter(e=>e.kind==='execution_started').length,1);
 
  f.events.length=0;
- const server=net.createServer(socket=>socket.end());
+ let reached=0;const server=net.createServer(socket=>{reached++;socket.end();});
  server.listen(0,'127.0.0.1');
  await once(server,'listening');
  t.after(()=>server.close());
@@ -81,11 +81,12 @@ test('real Windows MXC executes npm test with installed dependencies, then requi
   assert.equal(process.env.USERPROFILE,process.cwd());
   const socket=require('node:net').connect({host:'127.0.0.1',port:${server.address().port}});
   socket.on('connect',()=>{socket.destroy();throw Error('MXC allowed a network connection');});
-  socket.on('error',error=>{assert.equal(error.code,'EACCES');console.log('suite passed');});
-  socket.setTimeout(3000,()=>{socket.destroy();throw Error('Expected an explicit denial');});
+  socket.on('error',error=>{assert.ok(['EACCES','EPERM','ETIMEDOUT'].includes(error.code),error.code);console.log('suite passed');process.exit(0);});
+  // Windows either refuses the connection or drops it. Both mean nothing got out.
  `);
  const passed=await f.run();
  assert.equal(passed.passed,true,JSON.stringify({result:passed,events:f.events},null,2));
+ assert.equal(reached,0,'the sandbox reached a local server');
  assert.equal(passed.projectSuite.exitCode,0);
  assert.match(passed.projectSuite.stdout,/suite passed/);
  assert.doesNotMatch(passed.projectSuite.stdout+passed.projectSuite.stderr,/UNAUTHORIZED LIFECYCLE HOOK/);

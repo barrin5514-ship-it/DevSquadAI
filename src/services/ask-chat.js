@@ -3,14 +3,15 @@
 // With web search on, Dev Squad itself searches first and hands the model the results.
 import {Router} from 'express';
 import {ApiError} from '../middleware/errors.js';
+import {hasVisibleText} from '../middleware/ai-validation.js';
 import {webSearch,searchPrompt,SEARCH_RULES} from './web-search.js';
 
 const OLLAMA='http://127.0.0.1:11434';
 const MODELS=['my-ai-fast','my-ai']; // Preferred first. Nothing else can be requested.
 const MAX_MESSAGES=200,MAX_CHARS=100000,MAX_REPLY_TOKENS=4096;
 
-export function askRoutes(fetchImpl=fetch){
- const r=Router(),search=webSearch(fetchImpl);
+export function askRoutes(fetchImpl=fetch,exaKey=''){
+ const r=Router(),search=webSearch(fetchImpl,exaKey);
  const call=(route,options={})=>fetchImpl(OLLAMA+route,{redirect:'error',...options});
  const post=(route,body,signal)=>call(route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal});
 
@@ -43,14 +44,15 @@ export function askRoutes(fetchImpl=fetch){
   let data;
   try{data={running:true,models:await Promise.all((await installed()).map(async name=>({name,context:await contextSize(name)})))};}
   catch{data={running:false,models:[]};}
-  res.json({data});
+  res.json({data:{...data,exaKey:!!exaKey}}); // Whether a key is set, never the key.
  });
 
  r.post('/chat',async(req,res)=>{
   const {model,messages,web=false}=req.body||{};
   if(!MODELS.includes(model))throw new ApiError(400,'Choose one of your local models.');
   if(!Array.isArray(messages)||!messages.length||messages.length>MAX_MESSAGES)throw new ApiError(400,'Type a message first.');
-  if(!messages.every(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string'&&m.content.trim()&&m.content.length<=MAX_CHARS)||messages.at(-1).role!=='user')throw new ApiError(400,'That message is empty or too long.');
+  if(!messages.every(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string'&&hasVisibleText(m.content))||messages.at(-1).role!=='user')throw new ApiError(400,'That message is empty. Type a question first.');
+  if(messages.some(m=>m.content.length>MAX_CHARS))throw new ApiError(400,'That message is too long. Keep it under '+MAX_CHARS.toLocaleString('en-US')+' characters.');
 
   if(typeof web!=='boolean')throw new ApiError(400,'Web search must be on or off.');
 

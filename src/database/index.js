@@ -19,11 +19,14 @@ export function openDatabase(filename) {
 }
 export async function backupDatabase(db, directory) {
   const target = path.join(directory, `backup-${Date.now()}-${randomUUID()}.sqlite`);
+  // It only gets its normal name after passing every check.
+  const draft = target + '.partial';
   try {
     fs.mkdirSync(directory, { recursive: true });
-    await backup(db, target);
-    const check = new DatabaseSync(target, { readOnly: true });
+    await backup(db, draft);
+    const check = new DatabaseSync(draft, { readOnly: true });
     try { if (check.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok' || check.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Integrity check failed'); } finally { check.close(); }
+    fs.renameSync(draft, target);
     return target;
-  } catch { throw new Error('Backup failed; existing database and backups were preserved'); }
+  } catch { for (const end of ['', '-journal', '-wal', '-shm']) try { fs.rmSync(draft + end, { force: true }); } catch {} throw new Error('Backup failed; existing database and backups were preserved'); }
 }
