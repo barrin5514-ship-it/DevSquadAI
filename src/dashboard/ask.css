@@ -84,3 +84,20 @@ a{color:#c8a4ff}
 .made .picture>a:not(:first-child){display:inline-block;padding:7px 9px}
 /* On a narrow window the picture gets the whole page while it is being painted. Cancel edit brings the rest back. */
 @media(max-width:760px){body:has(#editor:not([hidden])){grid-template-rows:minmax(0,1fr);aside,header,.hint{display:none}}}
+#tray,.files{display:flex;flex-wrap:wrap;gap:8px}
+#tray{flex-basis:100%}
+#tray[hidden]{display:none}
+.files{justify-content:flex-end;margin-bottom:6px}
+.file{display:flex;align-items:center;gap:8px;max-width:260px;padding:4px 8px;border:1px solid var(--border);border-radius:8px;font-size:13px}
+.file>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file small{color:var(--muted)}
+.file button{padding:2px 8px;font-size:12px}
+.file canvas{width:36px;height:36px;object-fit:cover;border-radius:4px}
+.files>canvas{width:96px;height:96px;object-fit:cover;border-radius:8px}
+#swap{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+#swap[hidden]{display:none}
+#characters{display:flex;gap:6px;overflow-x:auto;min-width:0;padding:3px}
+#characters button{flex:none;height:60px;min-width:48px;padding:0 6px;font-size:12px;overflow:hidden}
+#characters button:has(img){padding:0}
+#characters button[aria-pressed=true]{outline:2px solid var(--accent)}
+#characters img{display:block;height:100%;width:48px;object-fit:cover;object-position:top}

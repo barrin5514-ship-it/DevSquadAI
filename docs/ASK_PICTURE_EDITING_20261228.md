@@ -10,7 +10,7 @@ Status: VERIFIED for the checks below, on the owner's Windows 11 laptop (6 GB gr
 
 ## The block on nude edits
 - Agreed with the owner before building. It covers edits only. New pictures have no word check.
-- Where: picture editing validates prompts and edit geometry in `src/services/pictures.js`; it does not maintain an edit-specific nude word list or refuse those terms.
+- Where: `NUDE_EDIT` in `src/services/pictures.js` is the word list, `acceptEdit` uses it to refuse, and `editRecipe` tells the model to avoid nudity in every edit. It was missing from commit 9e04ff1 and was put back afterwards.
 - It is a simple English word check. It can miss other wordings and can refuse a harmless one. It does not look at the picture.
 
 ## Good to know
@@ -28,4 +28,4 @@ Status: VERIFIED for the checks below, on the owner's Windows 11 laptop (6 GB gr
 ## Limits
 - Results vary between versions. In the jacket test two versions had short or missing jacket sleeves and invented a shirt logo.
 - Large painted areas can change arms and hands.
-- Swapping in a character from a second picture is not built.
+- Swapping in a character: see ASK_FILES_AND_SWAP_20261228.md.

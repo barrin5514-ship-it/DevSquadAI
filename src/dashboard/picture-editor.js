@@ -2,7 +2,7 @@
 (() => {
  const MOST=1069000,LONGEST=1536,SHORTEST=256;
  const $=id=>document.getElementById(id),surface=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
- let base=null,strokes=[],stroke=null,changed=()=>{};
+ let base=null,strokes=[],stroke=null,changed=()=>{},character=null;
 
  function trace(pen,color){
   pen.strokeStyle=pen.fillStyle=color;pen.lineCap=pen.lineJoin='round';
@@ -32,9 +32,17 @@
   const {width,height}=picture,scale=Math.min(1,Math.sqrt(MOST/(width*height)),LONGEST/Math.max(width,height)),w=Math.floor(width*scale/8)*8,h=Math.floor(height*scale/8)*8;
   if(Math.min(w,h)<SHORTEST){picture.close();throw Error('That picture is too small or too narrow to edit.');}
   base=surface(w,h);const pen=base.getContext('2d');pen.fillStyle='#fff';pen.fillRect(0,0,w,h);pen.imageSmoothingQuality='high';pen.drawImage(picture,0,0,w,h);picture.close();
-  strokes=[];stroke=null;$('canvas').width=w;$('canvas').height=h;draw();changed();
+  strokes=[];stroke=null;choices([]);$('canvas').width=w;$('canvas').height=h;draw();changed();
  }
  function close(){base=null;strokes=[];stroke=null;changed();}
+
+ // Characters come from pictures Ask made from a description.
+ function choose(name){character=name;for(const b of $('characters').children)b.setAttribute('aria-pressed',String((b.dataset.name||null)===name));changed();}
+ function choices(names){
+  $('swap').hidden=!names.length;
+  $('characters').replaceChildren(...[null,...names].map((name,i)=>{const b=document.createElement('button');b.type='button';b.onclick=()=>choose(name);if(!name){b.textContent='None';return b;}b.dataset.name=name;b.setAttribute('aria-label','Character '+i);const img=document.createElement('img');img.alt='';img.loading='lazy';img.src='/ask/pictures/'+encodeURIComponent(name);img.onerror=()=>b.remove();b.append(img);return b;}));
+  choose(null);
+ }
 
  // One PNG: the picture on top and the painted area, white on black, underneath.
  async function take(){
@@ -45,9 +53,9 @@
   for(let y=0,i=0;y<height;y++)for(let x=0;x<width;x++,i+=4)if(dots[i]>127){if(x<left)left=x;if(x>right)right=x;if(y<top)top=y;if(y>bottom)bottom=y;}
   if(right<0)throw Error('Paint over the part you want to change first.');
   pen.drawImage(base,0,0);pen.drawImage(paint,0,height);
-  return {file:await new Promise(resolve=>both.toBlob(resolve,'image/png')),area:{x:left,y:top,w:right-left+1,h:bottom-top+1}};
+  return {file:await new Promise(resolve=>both.toBlob(resolve,'image/png')),area:{x:left,y:top,w:right-left+1,h:bottom-top+1},...(character?{character}:{})};
  }
  const view=$('canvas');view.onpointerdown=begin;view.onpointermove=move;view.onpointerup=view.onpointercancel=end;
  $('undo').onclick=()=>{strokes.pop();draw();};$('clear').onclick=()=>{strokes=[];draw();};$('close-editor').onclick=close;
- window.devSquadEditor={open,close,take,active:()=>!!base,onChange:fn=>{changed=fn;}};
+ window.devSquadEditor={choices,character:()=>character,open,close,take,active:()=>!!base,onChange:fn=>{changed=fn;}};
 })();

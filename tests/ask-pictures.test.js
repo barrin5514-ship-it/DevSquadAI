@@ -37,7 +37,7 @@ async function fixture(t,{mode='ok',installed=true,options={}}={}){
 test('three different pictures are made with the second-pass recipe and can be opened',async t=>{
  const f=await fixture(t);assert.equal((await f.status()).pictures,true);
  const r=await f.make();assert.equal(r.error,false);assert.equal(r.pictures.length,3);assert.equal(r.parts.at(-1).done,true);
- for(const name of r.pictures){const shown=await fetch(f.base+'/ask/pictures/'+name);assert.equal(shown.status,200);assert.equal(shown.headers.get('content-type'),'image/png');assert.equal((await shown.arrayBuffer()).byteLength,70);}
+ for(const name of r.pictures){const shown=await fetch(f.base+'/ask/pictures/'+name);assert.equal(shown.status,200);assert.equal(shown.headers.get('content-type'),'image/png');assert.equal(Buffer.from(await shown.arrayBuffer()).toString('latin1',1,4),'PNG');}
  const graphs=f.graphs();assert.equal(new Set(graphs.map(g=>g.k.inputs.seed)).size,3);
  const g=graphs[0];assert.equal(g.m.inputs.ckpt_name,'Realistic_Vision_V6.0_NV_B1_fp16.safetensors');
  assert.deepEqual([g.e.inputs.width,g.e.inputs.height,g.up.inputs.width,g.up.inputs.height,g.k.inputs.denoise,g.k2.inputs.denoise],[616,768,928,1152,1,0.45]);
@@ -113,7 +113,7 @@ const EDITOR='ComfyUI/models/checkpoints/Realistic_Vision_V6.0_NV_B1_inpainting_
 function png(width=640,height=1536){const b=Buffer.alloc(200);Buffer.from('89504e470d0a1a0a0000000d49484452','hex').copy(b);b.writeUInt32BE(width,16);b.writeUInt32BE(height,20);return b;}
 async function editor(t,options){
  const f=await fixture(t,options);fs.mkdirSync(path.join(f.dir,'engine','ComfyUI','models','checkpoints'),{recursive:true});if(options?.installed!==false)fs.writeFileSync(path.join(f.dir,'engine',EDITOR),'');
- const edit=async({prompt='a blue raincoat',area={x:200,y:300,w:160,h:200},file=png(),details}={})=>{const response=await fetch(f.base+'/api/ask/edits',{method:'POST',headers:{'content-type':'image/png','x-dashboard-token':f.headers['x-dashboard-token'],'x-edit':details??encodeURIComponent(JSON.stringify({prompt,area}))},body:file}),raw=await response.text(),parts=response.ok?raw.trim().split('\n').map(line=>JSON.parse(line)):[];return {status:response.status,pictures:parts.filter(p=>p.picture).map(p=>p.picture),error:parts.find(p=>p.error)?.error||(!response.ok&&JSON.parse(raw).error.message)};};
+ const edit=async({prompt='a blue raincoat',area={x:200,y:300,w:160,h:200},file=png(),details,character}={})=>{const response=await fetch(f.base+'/api/ask/edits',{method:'POST',headers:{'content-type':'image/png','x-dashboard-token':f.headers['x-dashboard-token'],'x-edit':details??encodeURIComponent(JSON.stringify({prompt,area,character}))},body:file}),raw=await response.text(),parts=response.ok?raw.trim().split('\n').map(line=>JSON.parse(line)):[];return {status:response.status,pictures:parts.filter(p=>p.picture).map(p=>p.picture),error:parts.find(p=>p.error)?.error||(!response.ok&&JSON.parse(raw).error.message)};};
  return {...f,edit,waiting:()=>fs.readdirSync(path.join(f.dir,'data','pictures','engine','input'))};
 }
 test('a painted area is changed three ways and the sent picture is not kept',async t=>{
@@ -133,10 +133,12 @@ test('only the painted part is put back, from an area around it that stays insid
   assert.deepEqual([g.d.inputs.destination,g.d.inputs.mask,g.d.inputs.x,g.d.inputs.y],[['whole',0],['soft',0],near.x,near.y]);assert.deepEqual(g.out.inputs.images,['d',0]);
  }
 });
-test('picture edits are not refused or steered away by the nude-edit word list',async t=>{
+test('edits that would make someone nude are refused and steered away from',async t=>{
  const f=await editor(t);
- for(const prompt of ['nude','make her naked','topless man','remove her clothes','take off all his clothing','without any clothes','undress the character','wearing nothing','remove the bikini','take her clothes off'])assert.equal((await f.edit({prompt})).pictures.length,3,prompt);
- assert.doesNotMatch(f.graphs()[0].q.inputs.text,/nude|nsfw/i);
+ for(const prompt of ['nude','make her naked','topless man','remove her clothes','take off all his clothing','without any clothes','undress the character','wearing nothing','remove the bikini','take her clothes off'])assert.equal((await f.edit({prompt})).status,400,prompt);
+ assert.equal(f.pids().length,0);
+ for(const prompt of ['take off the jacket, white shirt underneath','a black evening dress','change her clothes to a nurse uniform','nothing but blue sky'])assert.equal((await f.edit({prompt})).pictures.length,3,prompt);
+ assert.match(f.graphs()[0].q.inputs.text,/nude/);
 });
 test('broken or oversized edit requests are refused before the engine starts',async t=>{
  const f=await editor(t);
@@ -146,4 +148,34 @@ test('broken or oversized edit requests are refused before the engine starts',as
 test('a failed edit also removes the sent picture, and editing needs its own model',async t=>{
  const f=await editor(t,{mode:'crash'}),r=await f.edit();assert.equal(r.pictures.length,1);assert.match(r.error,/stopped/i);assert.deepEqual(f.waiting(),[]);
  const none=await fixture(t);assert.equal((await none.status()).edits,false);
+});
+
+// Character swap: the second picture must be one Ask made from a description.
+const SWAP=['ipadapter/ip-adapter-plus_sd15.safetensors','ipadapter/ip-adapter-plus-face_sd15.safetensors','clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors'].map(file=>'ComfyUI/models/'+file).concat('ComfyUI/custom_nodes/ComfyUI_IPAdapter_plus/__init__.py');
+async function swapper(t,options){
+ const f=await editor(t,options);for(const file of SWAP){const at=path.join(f.dir,'engine',file);fs.mkdirSync(path.dirname(at),{recursive:true});fs.writeFileSync(at,'');}
+ return {...f,characters:async()=>(await(await fetch(f.base+'/api/ask/characters',{headers:f.headers})).json()).data.characters};
+}
+test('a character Ask made can be swapped into the painted area',async t=>{
+ const f=await swapper(t),{pictures}=await f.make({prompt:'a woman with red hair'});assert.deepEqual((await f.characters()).toSorted(),pictures.toSorted());
+ const r=await f.edit({prompt:'standing',character:pictures[0]});assert.equal(r.error,false);assert.equal(r.pictures.length,3);
+ const g=f.graphs().at(-1);assert.match(g.p.inputs.text,/^standing, a woman with red hair/);assert.doesNotMatch(g.p.inputs.text,/RAW photo/);
+ assert.notDeepEqual(g.k1.inputs.model,['m',0]);assert.deepEqual(g.k2.inputs.model,g.k1.inputs.model);assert.match(g.look.inputs.image,/^[0-9a-f-]{36}\.png$/);assert.notEqual(g.look.inputs.image,g.i.inputs.image);
+ assert.deepEqual(f.waiting(),[],'neither copy is kept');const {args}=f.calls().find(c=>c.started);assert.equal(args[args.indexOf('--whitelist-custom-nodes')+1],'ComfyUI_IPAdapter_plus');
+});
+test('only pictures made from a description can be the character',async t=>{
+ const f=await swapper(t),{pictures:[made]}=await f.make(),{pictures:[edited]}=await f.edit(),before=f.graphs().length;
+ fs.writeFileSync(path.join(f.dir,'data','pictures','00000000-0000-4000-8000-000000000001_00001_.png'),png());
+ assert.ok(!(await f.characters()).includes(edited));assert.ok((await f.characters()).includes(made));
+ for(const character of [edited,'00000000-0000-4000-8000-000000000001_00001_.png','00000000-0000-4000-8000-000000000002_00001_.png','../db.sqlite',5,{}])assert.equal((await f.edit({character})).status,400,String(character));
+ assert.equal(f.graphs().length,before);
+});
+test('the nude-edit block also covers the character picture',async t=>{
+ const f=await swapper(t),{pictures:[character]}=await f.make({prompt:'a nude statue'});
+ assert.equal((await f.edit({prompt:'standing',character})).status,400);assert.equal((await f.edit({prompt:'make her naked',character})).status,400);
+});
+test('swapping is hidden without its add-on, and a failed swap keeps no copies',async t=>{
+ const none=await editor(t),{pictures:[character]}=await none.make();assert.equal((await none.status()).swaps,false);assert.equal((await none.edit({character})).status,409);
+ assert.ok(!none.calls().find(c=>c.started).args.includes('--whitelist-custom-nodes'));
+ const f=await swapper(t,{mode:'crash'}),{pictures:[first]}=await f.make();assert.equal((await f.status()).swaps,true);assert.match((await f.edit({character:first})).error,/stopped/i);assert.deepEqual(f.waiting(),[]);
 });

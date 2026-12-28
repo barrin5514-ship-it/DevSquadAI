@@ -43,10 +43,11 @@ export function createApp(config, options = {}) {
     app.use('/api/console',parseJSON,consoleRoutes(team,service,access,ai,options.fetchImpl));
     app.use('/api/team',access.local,access.requireToken,parseJSON,teamRoutes(team));
     app.use('/api/ask',access.local,access.requireToken,parseJSON,askRoutes(options.fetchImpl,config.exaKey,pictures,new Speech(config.speechFolder,options.speechOptions)));
-    app.get('/ask',(req,res)=>res.set('Content-Security-Policy',"default-src 'self'; img-src 'self' https:; frame-ancestors 'none'").sendFile(fileURLToPath(new URL('./dashboard/ask.html',import.meta.url))));
+    app.get('/ask',(req,res)=>res.set('Content-Security-Policy',"default-src 'self'; img-src 'self' https:; media-src blob:; frame-ancestors 'none'").sendFile(fileURLToPath(new URL('./dashboard/ask.html',import.meta.url))));
     app.get('/ask/pictures/:name',access.local,(req,res,next)=>{const name=pictures.file(req.params.name);if(!name)return next(new ApiError(404,'That picture is no longer here.'));res.set('Cross-Origin-Resource-Policy','same-origin').sendFile(name,{root:pictures.output,cacheControl:false});});
     app.get('/ask.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask.js',import.meta.url))));
     app.get('/microphone.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/microphone.js',import.meta.url))));
+    app.get('/attachments.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/attachments.js',import.meta.url))));
     app.get('/picture-editor.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/picture-editor.js',import.meta.url))));
     app.get('/ask.css',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/ask.css',import.meta.url))));
     app.get('/team-dashboard.css',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/dashboard.css',import.meta.url))));

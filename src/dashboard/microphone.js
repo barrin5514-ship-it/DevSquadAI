@@ -29,7 +29,7 @@
  async function wav(blob){
   const reader=new AudioContext();let sound;
   try{sound=await reader.decodeAudioData(await blob.arrayBuffer());}finally{reader.close();}
-  const plain=new OfflineAudioContext(1,Math.max(1,Math.ceil(sound.duration*RATE)),RATE),source=plain.createBufferSource();
+  const plain=new OfflineAudioContext(1,Math.max(1,Math.ceil(Math.min(sound.duration,LONGEST/1000)*RATE)),RATE),source=plain.createBufferSource();
   source.buffer=sound;source.connect(plain.destination);source.start();
   const samples=(await plain.startRendering()).getChannelData(0),out=new DataView(new ArrayBuffer(44+samples.length*2));
   const word=(at,value)=>{for(let i=0;i<value.length;i++)out.setUint8(at+i,value.charCodeAt(i));};
@@ -50,7 +50,7 @@
   job.recorder.onstop=async()=>{
    release(job);job.phase='writing';paint();
    try{
-    const {text}=await call('/api/ask/speech',{method:'POST',headers:{'content-type':'audio/wav'},body:await wav(new Blob(parts))});
+    const text=await words(new Blob(parts));
     finish(job);buttons.get(key).insert(text);
    }catch(error){finish(job,error instanceof TypeError?'Lost the connection to Dev Squad.':error.name==='EncodingError'?'That recording was too short. Click Talk, speak, then click Done.':error.message);}
   };
@@ -60,7 +60,8 @@
  function stop(){if(on?.phase==='listening'&&on.recorder.state==='recording')on.recorder.stop();}
 
  // A page may redraw its box while you talk: the newest button for the same key takes over.
- window.devSquadMic={button(key,{insert,error}){
+ const words=async blob=>(await call('/api/ask/speech',{method:'POST',headers:{'content-type':'audio/wav'},body:await wav(blob)})).text;
+ window.devSquadMic={words,button(key,{insert,error}){
   const button=document.createElement('button');button.type='button';button.className='quiet talk';button.hidden=true;
   button.onclick=()=>on?stop():start(key);
   buttons.set(key,{button,insert,error});paint();available.then(yes=>{button.hidden=!yes;});

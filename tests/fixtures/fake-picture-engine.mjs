@@ -5,6 +5,8 @@ import path from 'node:path';
 const arg=name=>process.argv[process.argv.indexOf(name)+1],out=arg('--output-directory'),mode=process.env.FAKE_PICTURE_MODE||'ok';
 const note=value=>fs.appendFileSync(path.join(out,'calls.jsonl'),JSON.stringify(value)+'\n');
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
+// The real engine writes how a picture was made into the file, before the picture itself.
+const signed=graph=>{const text=Buffer.from('prompt\0'+JSON.stringify(graph),'latin1'),part=Buffer.alloc(12+text.length);part.writeUInt32BE(text.length);part.write('tEXt',4,'latin1');text.copy(part,8);return Buffer.concat([png.subarray(0,33),part,png.subarray(33)]);};
 const jobs=new Map();let made=0;
 note({started:process.pid,args:process.argv.slice(2),env:Object.keys(process.env)});
 if(mode==='no-start')process.exit(1);
@@ -17,7 +19,7 @@ http.createServer(async(req,res)=>{
   const {prompt}=JSON.parse(raw),id='job'+(++made);note({prompt});
   if(mode==='crash'&&made===2)process.exit(134);
   if(mode==='hang')jobs.set(id,null);
-  else{const filename=prompt.out.inputs.filename_prefix+'_00001_.png';fs.writeFileSync(path.join(out,filename),png);jobs.set(id,{status:{completed:true,status_str:'success'},outputs:{out:{images:[{filename}]}}});}
+  else{const filename=prompt.out.inputs.filename_prefix+'_00001_.png';fs.writeFileSync(path.join(out,filename),signed(prompt));jobs.set(id,{status:{completed:true,status_str:'success'},outputs:{out:{images:[{filename}]}}});}
   return json({prompt_id:id});
  }
  const id=req.url.split('/').at(-1),job=jobs.get(id);json(job?{[id]:job}:{});
