@@ -1,8 +1,10 @@
 // Files for the Ask page: pictures, videos, text files and folders, chosen, dropped or pasted.
 // Everything is read here in the page and kept in this browser. Only your local model gets it.
 (() => {
- const MOST_PICTURES=8,FOLDER_PICTURES=4,FRAMES=6,MOST_FILES=200,READ=400000,SOUND=200000000,LONGEST=180;
- const SKIP=/(^|\/)(\.[^/]+|node_modules|dist|build|coverage|__pycache__)(\/|$)/,PHOTO=/\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+ const FOLDER_PICTURES=4,FRAMES=6,READ=400000,SOUND=200000000,LONGEST=180;
+ const PHOTO=/\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+ const CODE_FOLDERS=new Set(['node_modules','dist','build','coverage','__pycache__']);
+ const protectedPath=path=>path.split('/').some(part=>part.startsWith('.')||CODE_FOLDERS.has(part));
  const $=id=>document.getElementById(id),el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
  const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
  let items=[],changed=()=>{},failed=()=>{},editing=null;
@@ -47,13 +49,13 @@
   return {kind:'File',pictures:[],text};
  }
  async function folder(files){
-  const wanted=files.filter(f=>!SKIP.test(f.path)).sort((a,b)=>a.path.localeCompare(b.path)),used=wanted.slice(0,MOST_FILES),pictures=[],parts=[];
-  for(const {file,path} of used){
+  const used=files.filter(({path})=>!protectedPath(path)).slice().sort((a,b)=>a.path.localeCompare(b.path)),pictures=[],parts=[];
+   for(const {file,path} of used){
    if(PHOTO.test(path)){if(pictures.length<FOLDER_PICTURES)try{pictures.push(await photo(file));parts.push('-- '+path+'\n(picture)');}catch{/* It stays in the list of names. */}continue;}
    if(file.type.startsWith('video/')||file.type.startsWith('audio/'))continue;
    const text=await plain(file);if(text!==null)parts.push('-- '+path+'\n'+text);
   }
-  return {kind:'Folder',pictures,text:'(folder with '+files.length+' files'+(used.length<files.length?', '+used.length+' of them listed':'')+')\n'+used.map(f=>f.path).join('\n')+'\n\n'+parts.join('\n\n'),count:files.length};
+  return {kind:'Folder',pictures,text:'(folder with '+files.length+' files)\n'+used.map(f=>f.path).join('\n')+'\n\n'+parts.join('\n\n'),count:files.length};
  }
 
  // ---- The tray above the message box
@@ -61,14 +63,12 @@
   const item={id:crypto.randomUUID(),name,kind:'Reading…',pictures:[],text:'',ready:false};items.push(item);show();
   try{
    Object.assign(item,await work(),{ready:true});if(!items.includes(item))return;
-   const before=items.filter(i=>i!==item).reduce((n,i)=>n+i.pictures.length,0);
-   if(before+item.pictures.length>MOST_PICTURES)throw Error('does not fit. One message can hold '+MOST_PICTURES+' pictures, and a video counts as '+FRAMES);
   }catch(error){if(!items.includes(item))return;items=items.filter(i=>i!==item);failed('“'+name+'” '+error.message+'.');}
   show();
  }
  // files: [{file,path}] where path has folders in it when they came from one.
  async function add(files){
-  failed('');const folders=new Map(),work=[];
+  failed('');const folders=new Map(),work=[];files=files.filter(f=>!protectedPath(f.path));
   for(const f of files){const top=f.path.includes('/')&&f.path.split('/')[0];if(top)folders.set(top,[...(folders.get(top)||[]),f]);else work.push([f.file.name||'Pasted file',()=>read(f.file)]);}
   for(const [name,inside] of folders)work.push([name,()=>folder(inside)]);
   // One at a time keeps a small computer responsive.
@@ -101,22 +101,24 @@
 
  // ---- Choose, drop and paste
  $('attach').onclick=()=>$('attach-file').click();$('attach-folder').onclick=()=>$('folder-file').click();
- for(const id of ['attach-file','folder-file'])$(id).onchange=()=>{const files=[...$(id).files].map(file=>({file,path:file.webkitRelativePath||file.name}));$(id).value='';add(files);};
+ for(const id of ['attach-file','folder-file'])$(id).onchange=()=>{const files=[...$(id).files].map(file=>({file,path:file.webkitRelativePath||file.name})).filter(f=>!protectedPath(f.path));$(id).value='';add(files);};
  async function walk(entry,out){
   if(out.length>=5000)return;
-  if(entry.isFile)out.push({file:await new Promise((yes,no)=>entry.file(yes,no)),path:entry.fullPath.slice(1)});
-  else if(!SKIP.test(entry.fullPath.slice(1))){const reader=entry.createReader();for(;;){const some=await new Promise((yes,no)=>reader.readEntries(yes,no));if(!some.length)break;for(const next of some)await walk(next,out);}}
+  const path=entry.fullPath.slice(1);
+  if(protectedPath(path))return;
+  if(entry.isFile)out.push({file:await new Promise((yes,no)=>entry.file(yes,no)),path});
+  else {const reader=entry.createReader();for(;;){const some=await new Promise((yes,no)=>reader.readEntries(yes,no));if(!some.length)break;for(const next of some)await walk(next,out);}}
  }
  const usable=()=>!$('attach').hidden&&!$('attach').disabled,carries=event=>event.dataTransfer?.types.includes('Files');
  document.addEventListener('dragover',event=>{if(!carries(event))return;event.preventDefault();event.dataTransfer.dropEffect=usable()?'copy':'none';});
  document.addEventListener('drop',async event=>{
   if(!carries(event))return;event.preventDefault();if(!usable())return;
   const entries=[...event.dataTransfer.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean),plainFiles=[...event.dataTransfer.files],out=[];
-  try{if(entries.length)for(const entry of entries)await walk(entry,out);else out.push(...plainFiles.map(file=>({file,path:file.name})));}catch{return failed('Those files could not be read. Use the Attach button instead.');}
+  try{if(entries.length)for(const entry of entries)await walk(entry,out);else out.push(...plainFiles.filter(file=>!protectedPath(file.name)).map(file=>({file,path:file.name})));}catch{return failed('Those files could not be read. Use the Attach button instead.');}
   add(out);
  });
  document.addEventListener('paste',event=>{
-  const files=[...event.clipboardData?.files||[]];if(!files.length)return;
+  const files=[...event.clipboardData?.files||[]].filter(file=>!protectedPath(file.name));if(!files.length)return;
   // Word and Excel copy a picture of the text along with the text. Then the text is wanted.
   if(event.clipboardData.getData('text/plain').trim())return;
   event.preventDefault();if(usable())add(files.map(file=>({file,path:file.name})));

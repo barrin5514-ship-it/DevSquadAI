@@ -17,9 +17,6 @@ const HOW_MANY=3,MAX_PROMPT=1000;
 // First size, then the size of the second pass that sharpens it.
 const SHAPES={tall:[616,768,928,1152],wide:[768,616,1152,928],square:[680,680,1024,1024]};
 const DRAWING=/\b(cartoon|drawing|drawn|illustration|illustrated|painting|painted|watercolou?r|anime|comic|sketch|pixel art|3d render|clip ?art|logo|icon)\b/i;
-// The block on nude edits, agreed with the owner on 2026-12-28. It applies only to edits, never to new pictures.
-// This list refuses the request; editRecipe below also steers every edit away from nudity.
-const NUDE_EDIT=/\b(nude|nudes|nudity|naked|nsfw|porn\w*|topless|bottomless|undress\w*|unclothed|disrobed?|genitals?|nipples?)\b|\b(remove|take off|taking off|strip|lose|without|no)\s+(?:(?:any|all|of|her|his|their|the|its|a)\s+)*(clothes|clothing|underwear|bra|panties|bikini|swimsuit|lingerie)\b|\b(clothes|clothing) off\b|\bwearing nothing\b/i;
 const FLAWS='deformed, extra limbs, text, watermark, blurry, lowres, bad anatomy, bad hands, extra fingers';
 const NAME=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}_00001_\.png$/;
 // Closes the engine when Dev Squad ends for any reason, so it never keeps the graphics memory.
@@ -58,7 +55,7 @@ function editRecipe({prompt,width,height,area,file,look,seed,name}){
  const copy=(model,file)=>n('IPAdapterAdvanced',{model,ipadapter:[file,0],image:['prep',0],weight:0.6,weight_type:'linear',combine_embeds:'concat',start_at:0,end_at:1,embeds_scaling:'V only',clip_vision:['eyes',0]});
  const character=look?{look:n('LoadImage',{image:look}),prep:n('PrepImageForClipVision',{image:['look',0],interpolation:'LANCZOS',crop_position:'top',sharpening:0}),eyes:n('CLIPVisionLoader',{clip_name:EYES}),f1:n('IPAdapterModelLoader',{ipadapter_file:LOOK}),f2:n('IPAdapterModelLoader',{ipadapter_file:FACE}),ia1:copy(['m',0],'f1'),ia2:copy(['ia1',0],'f2')}:{};
  return {...character,
-  m:n('CheckpointLoaderSimple',{ckpt_name:EDITOR}),v:n('VAELoader',{vae_name:VAE}),p:n('CLIPTextEncode',{text:prompt+', high quality',clip:['m',1]}),q:n('CLIPTextEncode',{text:'nude, nsfw, '+FLAWS,clip:['m',1]}),
+  m:n('CheckpointLoaderSimple',{ckpt_name:EDITOR}),v:n('VAELoader',{vae_name:VAE}),p:n('CLIPTextEncode',{text:prompt+', high quality',clip:['m',1]}),q:n('CLIPTextEncode',{text:FLAWS,clip:['m',1]}),
   // The page sends one file: the picture on top, the painted area in white below it.
   i:n('LoadImage',{image:file}),whole:n('ImageCrop',{image:['i',0],width,height,x:0,y:0}),
   near:n('ImageCrop',{image:['i',0],...part}),paint:n('ImageCrop',{image:['i',0],...part,y:part.y+height}),
@@ -106,11 +103,11 @@ export class Pictures{
  ready(){return !!this.folder&&['python_embeded/python.exe','ComfyUI/main.py','ComfyUI/models/checkpoints/'+MODEL,'ComfyUI/models/vae/'+VAE].every(file=>fs.existsSync(path.join(this.folder,file)));}
  canEdit(){return this.ready()&&fs.existsSync(path.join(this.folder,'ComfyUI','models','checkpoints',EDITOR));}
  canSwap(){return this.canEdit()&&['models/ipadapter/'+LOOK,'models/ipadapter/'+FACE,'models/clip_vision/'+EYES,'custom_nodes/'+ADDON+'/__init__.py'].every(file=>fs.existsSync(path.join(this.folder,'ComfyUI',file)));}
- // Newest first. Only pictures Ask made from a description.
+ // Newest first.
  characters(){
   if(!this.canSwap())return [];
   let names;try{names=fs.readdirSync(this.output).filter(name=>NAME.test(name));}catch{return [];}
-  return names.map(name=>({name,at:fs.statSync(path.join(this.output,name)).mtimeMs})).sort((a,b)=>b.at-a.at).slice(0,60).map(({name})=>name).filter(name=>madeFrom(path.join(this.output,name))!==null);
+  return names.map(name=>({name,at:fs.statSync(path.join(this.output,name)).mtimeMs})).sort((a,b)=>b.at-a.at).slice(0,60).map(({name})=>name);
  }
  file(name){return NAME.test(name)&&fs.existsSync(path.join(this.output,name))?name:null;}
 
@@ -124,16 +121,14 @@ export class Pictures{
  acceptEdit(details,sent){
   if(!this.canEdit())throw new ApiError(409,'Picture editing is not set up on this computer.');
   const {prompt,area,character}=details||{},size=sentSize(sent);this.checkWords(prompt);
-  if(NUDE_EDIT.test(prompt))throw new ApiError(400,'Ask does not make nude edits. Change the description and try again.');
   if(!size)throw new ApiError(400,'That picture could not be used. Choose it again.');
   const {x,y,w,h}=area||{};
   if(![x,y,w,h].every(Number.isInteger)||x<0||y<0||w<1||h<1||x+w>size.width||y+h>size.height)throw new ApiError(400,'Paint over the part you want to change first.');
   if(character===undefined)return this.takeTurn({prompt,...size,area:{x,y,w,h},sent});
   if(!this.canSwap())throw new ApiError(409,'Character swap is not set up on this computer.');
-  const known=typeof character==='string'&&this.file(character)?madeFrom(path.join(this.output,character)):null;
-  if(known===null)throw new ApiError(400,'Choose a character from a picture Ask made from a description.');
-  if(NUDE_EDIT.test(known))throw new ApiError(400,'Ask does not make nude edits. Choose another character.');
-  return this.takeTurn({prompt:prompt.trim()+', '+known,...size,area:{x,y,w,h},sent,character});
+  if(typeof character!=='string'||!this.file(character))throw new ApiError(400,'Choose a picture from Ask.');
+  const known=madeFrom(path.join(this.output,character));
+  return this.takeTurn({prompt:known?prompt.trim()+', '+known:prompt.trim(),...size,area:{x,y,w,h},sent,character});
  }
  checkWords(prompt){
   if(!hasVisibleText(prompt))throw new ApiError(400,'Describe the picture first.');

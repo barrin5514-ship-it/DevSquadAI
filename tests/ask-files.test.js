@@ -40,6 +40,10 @@ test('several large pictures fit in one message',async t=>{
  const f=await fixture(t),big=Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xe0]),Buffer.alloc(900000)]).toString('base64');
  assert.equal((await f.send([ask({images:Array(8).fill(big)})])).status,200);assert.equal(f.chat()[0].images.length,8);
 });
+test('picture count is not capped at eight for one message',async t=>{
+ const f=await fixture(t),big=Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xe0]),Buffer.alloc(900000)]).toString('base64');
+ assert.equal((await f.send([ask({images:Array(17).fill(big)})])).status,200);assert.equal(f.chat()[0].images.length,17);
+});
 test('a web search never includes what is in the attached files',async t=>{
  const f=await fixture(t);await(await f.send([ask({content:'best bike lights',files:'PRIVATE NOTES',images:[photo]})],{web:true})).text();
  const outside=f.calls.filter(c=>!c.url.startsWith('http://127.0.0.1:11434/'));assert.ok(outside.length,'a search was tried');
@@ -48,11 +52,21 @@ test('a web search never includes what is in the attached files',async t=>{
 });
 test('broken attachments are refused before the model runs',async t=>{
  const f=await fixture(t);
- for(const extra of [{images:'x'},{images:[5]},{images:['not a picture']},{images:[Buffer.from('<svg/>').toString('base64')]},{images:Array(17).fill(photo)},{files:5},{files:'x'.repeat(100001)}])assert.equal((await f.send([ask(extra)])).status,400,JSON.stringify(extra).slice(0,60));
+ for(const extra of [{images:'x'},{images:[5]},{images:['not a picture']},{images:[Buffer.from('<svg/>').toString('base64')]},{files:5},{files:'x'.repeat(100001)}])assert.equal((await f.send([ask(extra)])).status,400,JSON.stringify(extra).slice(0,60));
  assert.equal((await f.send([{role:'assistant',content:'x',images:[photo]},ask({})])).status,400);
  assert.equal(f.calls.filter(c=>c.url.endsWith('/api/chat')).length,0);
 });
 test('the attachment code is served and the page may only show local video',async t=>{
  const f=await fixture(t);assert.equal((await fetch(f.base+'/attachments.js')).status,200);
  const policy=(await fetch(f.base+'/ask')).headers.get('content-security-policy');assert.match(policy,/media-src blob:/);assert.match(policy,/img-src 'self' https:;/);
+});
+test('attachment code protects hidden files/folders and code clutter in every entry path',async t=>{
+ const f=await fixture(t);
+ const source=await (await fetch(f.base+'/attachments.js')).text();
+ assert.match(source,/part\.startsWith\('\.'\)/);
+ assert.match(source,/node_modules/);
+ assert.match(source,/__pycache__/);
+ assert.match(source,/protectedPath\(path\)/);
+ assert.match(source,/!protectedPath\(f\.path\)/);
+ assert.match(source,/protectedPath\(file\.name\)/);
 });

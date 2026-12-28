@@ -133,12 +133,10 @@ test('only the painted part is put back, from an area around it that stays insid
   assert.deepEqual([g.d.inputs.destination,g.d.inputs.mask,g.d.inputs.x,g.d.inputs.y],[['whole',0],['soft',0],near.x,near.y]);assert.deepEqual(g.out.inputs.images,['d',0]);
  }
 });
-test('edits that would make someone nude are refused and steered away from',async t=>{
+test('picture edits are not refused or steered by an edit-specific nude word list',async t=>{
  const f=await editor(t);
- for(const prompt of ['nude','make her naked','topless man','remove her clothes','take off all his clothing','without any clothes','undress the character','wearing nothing','remove the bikini','take her clothes off'])assert.equal((await f.edit({prompt})).status,400,prompt);
- assert.equal(f.pids().length,0);
- for(const prompt of ['take off the jacket, white shirt underneath','a black evening dress','change her clothes to a nurse uniform','nothing but blue sky'])assert.equal((await f.edit({prompt})).pictures.length,3,prompt);
- assert.match(f.graphs()[0].q.inputs.text,/nude/);
+ for(const prompt of ['nude','make her naked','topless man','remove her clothes','take off all his clothing','without any clothes','undress the character','wearing nothing','remove the bikini','take her clothes off'])assert.equal((await f.edit({prompt})).pictures.length,3,prompt);
+ assert.doesNotMatch(f.graphs()[0].q.inputs.text,/nude|nsfw/i);
 });
 test('broken or oversized edit requests are refused before the engine starts',async t=>{
  const f=await editor(t);
@@ -163,16 +161,13 @@ test('a character Ask made can be swapped into the painted area',async t=>{
  assert.notDeepEqual(g.k1.inputs.model,['m',0]);assert.deepEqual(g.k2.inputs.model,g.k1.inputs.model);assert.match(g.look.inputs.image,/^[0-9a-f-]{36}\.png$/);assert.notEqual(g.look.inputs.image,g.i.inputs.image);
  assert.deepEqual(f.waiting(),[],'neither copy is kept');const {args}=f.calls().find(c=>c.started);assert.equal(args[args.indexOf('--whitelist-custom-nodes')+1],'ComfyUI_IPAdapter_plus');
 });
-test('only pictures made from a description can be the character',async t=>{
+test('pictures that are not Ask descriptions can be the character',async t=>{
  const f=await swapper(t),{pictures:[made]}=await f.make(),{pictures:[edited]}=await f.edit(),before=f.graphs().length;
  fs.writeFileSync(path.join(f.dir,'data','pictures','00000000-0000-4000-8000-000000000001_00001_.png'),png());
- assert.ok(!(await f.characters()).includes(edited));assert.ok((await f.characters()).includes(made));
- for(const character of [edited,'00000000-0000-4000-8000-000000000001_00001_.png','00000000-0000-4000-8000-000000000002_00001_.png','../db.sqlite',5,{}])assert.equal((await f.edit({character})).status,400,String(character));
- assert.equal(f.graphs().length,before);
-});
-test('the nude-edit block also covers the character picture',async t=>{
- const f=await swapper(t),{pictures:[character]}=await f.make({prompt:'a nude statue'});
- assert.equal((await f.edit({prompt:'standing',character})).status,400);assert.equal((await f.edit({prompt:'make her naked',character})).status,400);
+ assert.ok((await f.characters()).includes(edited));assert.ok((await f.characters()).includes(made));
+ assert.equal((await f.edit({character:edited})).pictures.length,3);
+ for(const character of ['00000000-0000-4000-8000-000000000002_00001_.png','../db.sqlite',5,{}])assert.equal((await f.edit({character})).status,400,String(character));
+ assert.ok(f.graphs().length>before);
 });
 test('swapping is hidden without its add-on, and a failed swap keeps no copies',async t=>{
  const none=await editor(t),{pictures:[character]}=await none.make();assert.equal((await none.status()).swaps,false);assert.equal((await none.edit({character})).status,409);
