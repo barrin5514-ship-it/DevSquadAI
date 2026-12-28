@@ -2,6 +2,7 @@ import {draftRoutes} from '../services/approved-drafts.js';
 import {NemotronWorker} from '../services/nemotron-worker.js';
 import {modelHealthSnapshot} from '../services/model-health.js';
 import {fileTree,projectFile,revision,gitChange,inspection} from '../services/workspace-inspection.js';
+import {PlanBuilds} from '../services/plan-build.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {promptHistory,historyMarkdown,historyText} from '../services/prompt-history.js';
@@ -100,6 +101,9 @@ export function consoleRoutes(team,service,access,ai,transport){
  r.get('/studio/projects/:id/preview/frame',(req,res)=>team.preview.frame(req.params.id,req.query.generation,res));
  r.get('/studio/projects/:id/preview/external',(req,res)=>{const s=team.preview.current(req.params.id,req.query.generation);res.redirect(s.origin+(s.entryPath||s.lastPath||'/'));});
  r.post('/studio/projects',(req,res)=>{team.fields(req.body,['name']);send(res,team.studio.project(req.body),201);});
+ const planBuilds=new PlanBuilds(team);
+ r.get('/studio/plan-team',(req,res)=>send(res,planBuilds.choices()));
+ r.post('/studio/plan-builds',async(req,res)=>send(res,await planBuilds.start(req.body),202));
  r.post('/studio/project-connections/inspect',(req,res)=>send(res,team.projectConnections.inspect(req.body)));
  r.post('/studio/project-connections/confirm',async(req,res)=>send(res,await team.projectConnections.confirm(req.body),201));
  r.get('/studio/project-connections/clones/:id',(req,res)=>send(res,team.projectConnections.job(req.params.id)));

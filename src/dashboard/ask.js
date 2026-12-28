@@ -1,6 +1,6 @@
 // Ask page: plain chat with the local model. Chats are kept in this browser only.
 (() => {
- const $=id=>document.getElementById(id),KEY='devsquad.ask.chats.v1',MODEL_KEY='devsquad.ask.model.v1',WEB_KEY='devsquad.ask.web.v1',REPLY_TOKENS=4096,WEB_CHARS=15000;
+ const $=id=>document.getElementById(id),KEY='devsquad.ask.chats.v1',MODEL_KEY='devsquad.ask.model.v1',WEB_KEY='devsquad.ask.web.v1',OPEN_KEY='devsquad.ask.open.v1',REPLY_TOKENS=4096,WEB_CHARS=15000;
  let token='',exaKey=false,canDraw=false,canEdit=false,canSwap=false,models=[],chat=null,running=null;
 
  function load(){try{const list=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(list)?list:[];}catch{return [];}}
@@ -82,18 +82,19 @@
    row.append(open,remove);return row;
   }));
  }
- function controls(){$('send').hidden=!!running;$('stop').hidden=!running;$('send').disabled=!ready()||!files.ready();$('attach').hidden=$('attach-folder').hidden=drawing();$('attach').disabled=$('attach-folder').disabled=!!running;$('tray').hidden=drawing()||!files.count();$('model').disabled=$('web').disabled=$('picture').disabled=$('shape').disabled=!!running;$('picture-choice').hidden=!canDraw||editing();$('web').parentElement.hidden=editing();$('shape-choice').hidden=!drawing()||editing();$('edit-picture').hidden=!canEdit||editing();$('edit-picture').disabled=!!running;$('messages').hidden=editing()&&!running;$('editor').hidden=!editing()||!!running;}
- const files=window.devSquadFiles,editor=window.devSquadEditor,editing=()=>editor.active();
+ function controls(){$('send').hidden=!!running;$('stop').hidden=!running;$('send').disabled=!ready()||!files.ready();$('attach').hidden=$('attach-folder').hidden=drawing();$('attach').disabled=$('attach-folder').disabled=!!running;$('tray').hidden=drawing()||!files.count();$('model').disabled=$('web').disabled=$('picture').disabled=$('shape').disabled=!!running;$('picture-choice').hidden=!canDraw||editing();$('web').parentElement.hidden=editing();$('shape-choice').hidden=!drawing()||editing();$('edit-picture').hidden=!canEdit||editing();$('edit-picture').disabled=!!running;$('messages').hidden=(editing()||plan.active())&&!running;$('plan').hidden=!plan.active()||!!running;$('composer').hidden=document.querySelector('.hint').hidden=plan.active()&&!running;$('to-project').hidden=!!running||editing()||plan.active()||!models.length;$('open-project').hidden=!chat?.project;if(chat?.project)$('open-project').href='/team#project/'+chat.project.projectId+'/chat/'+chat.project.chatId;$('editor').hidden=!editing()||!!running;}
+ const plan=window.devSquadPlan,files=window.devSquadFiles,editor=window.devSquadEditor,editing=()=>editor.active();
  async function editPicture(read){if(running)return;showError('');try{await editor.open(await read());$('input').focus();if(canSwap){const {data}=await(await request('/api/ask/characters')).json();if(editing())editor.choices(data.characters);}}catch(error){showError(error instanceof TypeError?'Lost the connection to Dev Squad.':error.message);}}
  const drawing=()=>editing()||canDraw&&$('picture').checked,ready=()=>drawing()||!!models.length;
  function reach(){$('input').placeholder=editing()?editor.character()?'Describe how they look or stand, like “standing, smiling”…':'Describe what should be in the painted part…':drawing()?'Describe the picture…':'Ask anything…';$('reach').textContent=editing()?''+(editor.character()?'Paint over the whole person to replace. The new one will look similar, not identical. ':'')+'Makes 3 versions to choose from, free and offline, usually in 2 to 3 minutes. Only the painted part changes, and your own file stays as it is.':drawing()?'Makes 3 pictures to choose from, free and offline, usually in 2 to 3 minutes. They are kept in the data/pictures folder of Dev Squad.':$('web').checked?'Web search is on: your question goes to free search services (Exa'+(exaKey?' with your key':'')+' and Parallel), and pictures load from their own websites. Follow-ups may include names from this chat.':'Runs on your laptop, free and offline.';$('input').maxLength=drawing()?1000:budget();}
  function draw(){
+  try{sessionStorage.setItem(OPEN_KEY,chat?.id||'');}catch{/* A refresh then starts on a new chat. */}
   $('title').textContent=chat?.title||'New chat';
   $('messages').replaceChildren(...(chat?chat.messages.map(m=>bubble(m).box):[el('p','empty','What would you like to know?')]));
   if(running&&running.chat===chat){const box=el('article','message assistant');running.body=el('div','body');running.body.classList.toggle('waiting',!running.text);write(running.body,running.text||running.wait,running.web?.sources);box.append(running.body);if(running.pictures.length)box.append(made(running.pictures,running.about));$('messages').append(box);}
   drawChats();controls();$('messages').scrollTop=$('messages').scrollHeight;
  }
- function openChat(id){if(!running)editor.close();chat=running?.chat.id===id?running.chat:load().find(c=>c.id===id)||null;showError('');draw();$('input').focus();}
+ function openChat(id){if(!running)editor.close();plan.close();chat=running?.chat.id===id?running.chat:load().find(c=>c.id===id)||null;showError('');draw();$('input').focus();}
 
  async function request(route,options={}){
   for(let attempt=0;;attempt++){
@@ -114,6 +115,8 @@
   while(messages[start].role!=='user')start++;
   return {list:messages.slice(start),dropped:start>0};
  }
+ // Saved attachments go along with the messages they belong to.
+ const packed=list=>Promise.all(list.map(async({role,content,files:f})=>{const data=f&&await files.load(f.key);return {role,content,...(data?.files?{files:data.files}:{}),...(data?.images.length?{images:data.images}:{})};}));
  async function connect(){
   try{
    const {data}=await(await request('/api/ask/status')).json();
@@ -138,7 +141,7 @@
   // Ollama answers one request at a time, so explain a long wait instead of looking frozen.
   const slow=setTimeout(()=>{if(job.status||draws||attached)return;job.wait='Still waiting. The model is starting up, or it is busy with another chat, such as one in the Ollama app.';if(!job.text&&job.body)write(job.body,job.wait);},8000);
   try{
-   const list=draws?[]:await Promise.all(history.list.map(async({role,content,files:f})=>{const data=f&&await files.load(f.key);return {role,content,...(data?.files?{files:data.files}:{}),...(data?.images.length?{images:data.images}:{})};})),heavy=list.some(m=>m.files||m.images);
+   const list=draws?[]:await packed(history.list),heavy=list.some(m=>m.files||m.images);
    const response=await request(change?'/api/ask/edits':draws?'/api/ask/pictures':'/api/ask/chat',{method:'POST',signal:job.stop.signal,...(change?{headers:{'content-type':'image/png','x-edit':encodeURIComponent(JSON.stringify({prompt:text,area:change.area,character:change.character}))}}:heavy?{headers:{'content-type':'application/x-ask+json'}}:{}),body:change?change.file:JSON.stringify(draws?{prompt:text,shape:$('shape').value}:{model,messages:list,web})});
    const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();let buffer='';
    for(;;){
@@ -161,6 +164,32 @@
   draw();if(problem)showError(problem);
  }
 
+ // Send to Build. The plan is kept with the chat, so changes to it survive a refresh.
+ async function planChat(again){
+  const target=chat;if(running)return;if(!target?.messages.some(m=>m.role==='assistant'))return showError('There is nothing to turn into a project yet. Plan it in this chat first, or open a saved chat on the left.');showError('');
+  try{
+   const team=(await(await request('/api/console/studio/plan-team')).json()).data;
+   if(again||target.plan?.messages!==target.messages.length){
+    const history=recent(target.messages),job=running={chat:target,text:'',web:null,pictures:[],wait:'Writing up the plan. This usually takes under a minute…',body:null,stop:new AbortController()};plan.close();draw();
+    try{
+     const {data}=await(await request('/api/ask/plan',{method:'POST',signal:job.stop.signal,headers:{'content-type':'application/x-ask+json'},body:JSON.stringify({model:$('model').value,messages:await packed(history.list)})})).json();
+     const {questions,...draft}=data,note=[history.dropped&&'This chat is long, so its oldest messages were not read. Check that nothing from the start is missing.',target.messages.some(m=>m.files)&&'Files you attached were read for this plan, but they are not sent to the team. You can add them on the Build page.'].filter(Boolean).join(' ');
+     target.plan={...draft,answers:questions.map(question=>({question,answer:''})),requestId:crypto.randomUUID(),messages:target.messages.length,note};save(target);
+    }finally{running=null;}
+   }
+   if(chat===target){plan.show(target.plan,team,target.plan.note);draw();$('plan-title').focus();$('plan').scrollTop=0;}else draw();
+  }catch(error){draw();if(error.name!=='AbortError')showError(error instanceof TypeError?'Lost the connection to Dev Squad.':error.message);}
+ }
+ async function buildPlan({name,folder,roles,...details}){
+  const target=chat;showError('');plan.busy(true);
+  try{
+   const {data}=await(await request('/api/console/studio/plan-builds',{method:'POST',body:JSON.stringify({requestId:target.plan.requestId,name,roles,plan:details,...(folder?{folder}:{})})})).json();
+   target.project=data;delete target.plan;save(target);plan.close();plan.busy(false);draw();location.href='/team#project/'+data.projectId+'/chat/'+data.chatId;
+  }catch(error){plan.busy(false);showError(error instanceof TypeError?'Lost the connection to Dev Squad. Press Build it again; it will not start twice.':error.message);}
+ }
+ plan.setup({onChange:draft=>{if(!chat?.plan)return;Object.assign(chat.plan,draft);save(chat);},onBuild:buildPlan,onBack:()=>{plan.close();showError('');draw();},onRewrite:()=>planChat(true)});
+ $('to-project').onclick=()=>planChat(false);
+
  const grow=()=>{const box=$('input');box.style.height='auto';box.style.height=box.scrollHeight+2+'px';};
  $('composer').onsubmit=event=>{event.preventDefault();const loose=!drawing()&&files.count()>0,text=$('input').value.trim()||(loose?'What is in this?':'');if(!text||running||!ready()||loose&&!files.ready())return;const go=change=>{let attached=null;if(loose)try{attached=files.take(budget()-text.length-500);}catch(error){return showError(error.message);}$('input').value='';grow();ask(text,change,attached).finally(grow);};if(editing())editor.take().then(change=>{if(!running)go(change);}).catch(error=>showError(error.message));else go();};
  $('input').oninput=grow;
@@ -171,7 +200,7 @@
  $('edit-file').onchange=()=>{const [file]=$('edit-file').files;$('edit-file').value='';if(file)editPicture(async()=>file);};
  files.setup({changed:()=>controls(),error:showError});
  editor.onChange(()=>{reach();controls();});
- $('new').onclick=()=>{if(!running)editor.close();files.clear();chat=null;showError('');draw();$('input').focus();};
+ $('new').onclick=()=>{if(!running)editor.close();plan.close();files.clear();chat=null;showError('');draw();$('input').focus();};
  $('model').onchange=()=>{try{localStorage.setItem(MODEL_KEY,$('model').value);}catch{/* The choice still applies to this visit. */}$('input').maxLength=drawing()?1000:budget();};
  $('picture').onchange=()=>{if($('picture').checked)$('web').checked=false;reach();controls();};
  $('web').onchange=()=>{if($('web').checked)$('picture').checked=false;controls();try{localStorage.setItem(WEB_KEY,$('web').checked?'on':'off');}catch{/* The choice still applies to this visit. */}reach();};
@@ -179,5 +208,7 @@
  reach();
  window.addEventListener('storage',event=>{if(event.key===KEY)drawChats();});
  window.addEventListener('focus',()=>{if(!running&&!models.length)connect();});
+ // A refresh comes back to the chat this tab was in.
+ try{chat=load().find(c=>c.id===sessionStorage.getItem(OPEN_KEY))||null;}catch{/* Start on a new chat. */}
  draw();connect();
 })();

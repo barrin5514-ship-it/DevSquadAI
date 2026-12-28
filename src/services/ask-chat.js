@@ -5,6 +5,7 @@ import {Router,json,raw} from 'express';
 import {ApiError} from '../middleware/errors.js';
 import {hasVisibleText} from '../middleware/ai-validation.js';
 import {MAX_RECORDING} from './speech.js';
+import {PLAN_FORMAT,PLAN_REQUEST,readPlan} from './ask-plan.js';
 import {webSearch,searchPrompt,SEARCH_RULES} from './web-search.js';
 
 const OLLAMA='http://127.0.0.1:11434';
@@ -92,15 +93,35 @@ export function askRoutes(fetchImpl=fetch,exaKey='',pictures=null,speech=null){
  }
 
  // Messages with attachments are larger than the usual limit, so they come under their own type.
- r.post('/chat',json({type:'application/x-ask+json',limit:'24mb'}),async(req,res)=>{
-  const {model,messages,web=false}=req.body||{};
+ const large=json({type:'application/x-ask+json',limit:'24mb'});
+ function checkChat({model,messages}){
   if(!MODELS.includes(model))throw new ApiError(400,'Choose one of your local models.');
   if(!Array.isArray(messages)||!messages.length||messages.length>MAX_MESSAGES)throw new ApiError(400,'Type a message first.');
-  if(!messages.every(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string'&&hasVisibleText(m.content))||messages.at(-1).role!=='user')throw new ApiError(400,'That message is empty. Type a question first.');
+  if(!messages.every(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string'&&hasVisibleText(m.content)))throw new ApiError(400,'That message is empty. Type a question first.');
   if(messages.some(m=>m.content.length>MAX_CHARS))throw new ApiError(400,'That message is too long. Keep it under '+MAX_CHARS.toLocaleString('en-US')+' characters.');
 
   if(!messages.every(m=>m.role==='user'?(m.images===undefined||Array.isArray(m.images)&&m.images.every(isPicture))&&(m.files===undefined||typeof m.files==='string'):m.images===undefined&&m.files===undefined))throw new ApiError(400,'One of those files could not be read. Remove it and try again.');
   if(messages.reduce((n,m)=>n+(m.images?.length||0),0)>MAX_PICTURES||messages.some(m=>m.files?.length>MAX_CHARS))throw new ApiError(400,'That is too much to attach at once. Remove some files and try again.');
+ }
+
+ // Writes the chat up as a plan. The owner checks it on the page; nothing is created or started here.
+ r.post('/plan',large,async(req,res)=>{
+  const {model,messages}=req.body||{};checkChat({model,messages});
+  const stop=new AbortController();res.on('close',()=>stop.abort());
+  let reply;
+  try{
+   if(!(await installed()).includes(model))throw new ApiError(409,`${model} is not installed in Ollama.`);
+   await pictures?.rest();
+   const response=await post('/api/chat',{model,stream:false,think:false,format:PLAN_FORMAT,options:{num_predict:MAX_REPLY_TOKENS,temperature:0},messages:[...messages.map(m=>withFiles(m,m)),{role:'user',content:PLAN_REQUEST}]},stop.signal);
+   reply=await response.json();
+  }catch(error){if(stop.signal.aborted)return;throw error instanceof ApiError?error:new ApiError(503,'Ollama is not running. Open the Ollama app, then try again.');}
+  let plan;try{plan=readPlan(reply.message.content,messages.filter(m=>m.role==='user').map(m=>m.content+' '+(m.files||'')).join(' '));}catch{throw new ApiError(502,'The plan did not come out right. Try again.');}
+  res.json({data:plan});
+ });
+
+ r.post('/chat',large,async(req,res)=>{
+  const {model,messages,web=false}=req.body||{};checkChat({model,messages});
+  if(messages.at(-1).role!=='user')throw new ApiError(400,'That message is empty. Type a question first.');
   if(typeof web!=='boolean')throw new ApiError(400,'Web search must be on or off.');
 
   // Closing the page or pressing Stop also stops the model.

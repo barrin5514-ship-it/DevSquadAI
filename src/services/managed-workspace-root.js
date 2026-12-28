@@ -3,6 +3,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
 import {nativeDiagnosticText} from './native-diagnostics.js';
+import {replaceFile} from './project-files.js';
 import {projectGitExecutable} from './project-git.js';
 import {cliEnvironment} from './cli-hello.js';
 import {observeProcessTree} from './native-process-observer.js';
@@ -16,7 +17,7 @@ function canonicalParent(destination){
  for(const bit of parent.slice(current.length).split(path.sep).filter(Boolean)){current=path.join(current,bit);const stat=fs.lstatSync(current);if(!stat.isDirectory()||stat.isSymbolicLink())throw Error('Managed workspace parents cannot be links');}
  if(!same(fs.realpathSync(parent),parent)||/[. ]$/.test(path.basename(root))||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(path.basename(root)))throw Error('A canonical new folder is required');return root;
 }
-function atomic(file,value){const temp=file+'.next-'+randomUUID();fs.writeFileSync(temp,JSON.stringify(value,null,2),{flag:'wx'});fs.renameSync(temp,file);}
+function atomic(file,value){const temp=file+'.next-'+randomUUID();fs.writeFileSync(temp,JSON.stringify(value,null,2),{flag:'wx'});replaceFile(temp,file);}
 export function managedRootState(root){try{const stat=fs.lstatSync(root);if(stat.isSymbolicLink()||!stat.isDirectory())throw Error();const state=JSON.parse(regular(path.join(root,ledgerName)));if(state.version!==2||state.rootHash!==rootHash(fs.realpathSync(root)))throw Error();return state;}catch{return null;}}
 export function verifyManagedRoot(root,{contextHash,identity}={}){
  const state=managedRootState(root);if(!state||state.phase!=='ready'||contextHash!==undefined&&state.contextHash!==contextHash||identity!==undefined&&state.identity!==identity)throw Error('Managed workspace initialization is incomplete or belongs to another project/database');

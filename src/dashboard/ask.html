@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Ask · Dev Squad AI</title><link rel="stylesheet" href="/ask.css"><script src="/microphone.js" defer></script><script src="/picture-editor.js" defer></script><script src="/attachments.js" defer></script><script src="/ask.js" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Ask · Dev Squad AI</title><link rel="stylesheet" href="/ask.css"><script src="/microphone.js" defer></script><script src="/picture-editor.js" defer></script><script src="/attachments.js" defer></script><script src="/ask-plan.js" defer></script><script src="/ask.js" defer></script></head>
 <body>
 <aside aria-label="Chats">
  <strong class="brand">Dev Squad AI</strong>
@@ -9,13 +9,28 @@
  <small>Chats stay in this browser on this computer.</small>
 </aside>
 <main>
- <header><h1 id="title">New chat</h1><label>Model <select id="model"></select></label><span id="status" role="status">Connecting…</span></header>
+ <header><h1 id="title">New chat</h1><a id="open-project" hidden>Open its project</a><button id="to-project" type="button" title="Write this chat up as a plan you can check, then build." hidden>Turn into a project</button><label>Model <select id="model"></select></label><span id="status" role="status">Connecting…</span></header>
  <section id="messages" role="log" aria-label="Conversation" tabindex="0"></section>
  <section id="editor" aria-label="Edit a picture" hidden>
   <div class="stage"><canvas id="canvas" aria-label="Your picture. Drag to paint over the part you want to change."></canvas></div>
   <div class="tools"><span>Paint over the part to change.</span><label>Brush <input id="brush" type="range" min="1" max="25" value="8"></label><button id="undo" type="button">Undo</button><button id="clear" type="button">Clear</button><button id="close-editor" type="button">Cancel edit</button></div>
   <div id="swap" hidden><span>Swap in a character Ask made:</span><div id="characters" role="group" aria-label="Character"></div></div>
  </section>
+ <form id="plan" aria-label="Project plan" hidden>
+  <h2 id="plan-title" tabindex="-1">Check the plan</h2>
+  <p>Ask wrote this from your chat, and it can miss things. The team only sees what is on this page. Change anything you like.</p>
+  <p id="plan-note" hidden></p>
+  <label><span>Project name</span><input id="plan-name" required maxlength="100"></label>
+  <label><span>What it is</span><textarea id="plan-about" rows="3" required maxlength="4000"></textarea></label>
+  <label><span>Who will use it</span><input id="plan-users" maxlength="1000"></label>
+  <fieldset id="plan-questions"><legend>Worth answering first</legend><div id="plan-answers"></div></fieldset>
+  <label><span>Must-haves and rules, one per line</span><textarea id="plan-must" rows="8" maxlength="12000"></textarea></label>
+  <label><span>It’s done when, one per line</span><textarea id="plan-checks" rows="8" maxlength="12000"></textarea></label>
+  <fieldset><legend>Team</legend><div id="plan-team"></div></fieldset>
+  <label><span>Folder</span><input id="plan-folder" maxlength="400" placeholder="Leave empty and Dev Squad makes one. Or type a new folder, like C:\Projects\bike-page"></label>
+  <p>“Build it” creates the project and starts this team right away. DeepSeek is paid by use. If a worker is unavailable, another one takes over, which can also be DeepSeek.</p>
+  <div class="plan-buttons"><button id="plan-build" type="submit">Build it</button><button id="plan-back" type="button">Back to chat</button><button id="plan-again" type="button">Write it again</button></div>
+ </form>
  <p id="error" role="alert" hidden></p>
  <form id="composer">
   <div id="tray" aria-label="Attached files" hidden></div>

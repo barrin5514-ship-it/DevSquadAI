@@ -4,7 +4,7 @@ export const hashText=text=>createHash('sha256').update(text).digest('hex');
 const fileHash=file=>{const h=createHash('sha256'),fd=fs.openSync(file,'r'),chunk=Buffer.alloc(524288);try{let n;while((n=fs.readSync(fd,chunk,0,chunk.length,null)))h.update(chunk.subarray(0,n));return h.digest('hex');}finally{fs.closeSync(fd);}};
 const privateName=name=>name.startsWith('.')||name==='webhook-out.json'||/^(node_modules|vendor|dist|build|coverage|backups|data)$/i.test(name)||/credential|secret|token|password/i.test(name)||/\.(pem|key|pfx|p12|sqlite|db)(-|$)/i.test(name);
 // Another program, such as a virus scanner, can hold a file for a moment.
-function replaceFile(from,to){for(let tries=0;;tries++){try{return fs.renameSync(from,to);}catch(error){if(tries>=10||!['EPERM','EACCES','EBUSY'].includes(error.code))throw error;Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20);}}}
+export function replaceFile(from,to){for(let tries=0;;tries++){try{return fs.renameSync(from,to);}catch(error){if(tries>=10||!['EPERM','EACCES','EBUSY'].includes(error.code))throw error;Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,20);}}}
 // All paths are relative to one pinned folder. Neither links nor secret files
 // can be supplied to a model or written by a returned patch.
 export class ProjectFiles {
