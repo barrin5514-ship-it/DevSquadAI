@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Ask · Dev Squad AI</title><link rel="stylesheet" href="/ask.css"><script src="/ask.js" defer></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Ask · Dev Squad AI</title><link rel="stylesheet" href="/ask.css"><script src="/microphone.js" defer></script><script src="/ask.js" defer></script></head>
 <body>
 <aside aria-label="Chats">
  <strong class="brand">Dev Squad AI</strong>
@@ -15,6 +15,8 @@
  <form id="composer">
   <textarea id="input" rows="2" aria-label="Your message" placeholder="Ask anything…"></textarea>
   <label class="web"><input id="web" type="checkbox"> Search the web</label>
+  <label class="web" id="picture-choice" hidden><input id="picture" type="checkbox"> Make a picture</label>
+  <label class="shape" id="shape-choice" hidden>Shape <select id="shape"><option value="tall">Tall</option><option value="wide">Wide</option><option value="square">Square</option></select></label>
   <button id="send" type="submit">Send</button><button id="stop" type="button" hidden>Stop</button>
  </form>
  <p class="hint"><span id="reach"></span> It can’t see your projects or change files, and it can be wrong. Enter sends, Shift+Enter adds a line.</p>

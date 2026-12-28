@@ -1,16 +1,17 @@
 // Ask is a plain chat with the owner's own model, running in Ollama on this PC.
 // It has no tools, no project access and no paid provider, and it never starts a Studio worker.
 // With web search on, Dev Squad itself searches first and hands the model the results.
-import {Router} from 'express';
+import {Router,raw} from 'express';
 import {ApiError} from '../middleware/errors.js';
 import {hasVisibleText} from '../middleware/ai-validation.js';
+import {MAX_RECORDING} from './speech.js';
 import {webSearch,searchPrompt,SEARCH_RULES} from './web-search.js';
 
 const OLLAMA='http://127.0.0.1:11434';
 const MODELS=['my-ai-fast','my-ai']; // Preferred first. Nothing else can be requested.
 const MAX_MESSAGES=200,MAX_CHARS=100000,MAX_REPLY_TOKENS=4096;
 
-export function askRoutes(fetchImpl=fetch,exaKey=''){
+export function askRoutes(fetchImpl=fetch,exaKey='',pictures=null,speech=null){
  const r=Router(),search=webSearch(fetchImpl,exaKey);
  const call=(route,options={})=>fetchImpl(OLLAMA+route,{redirect:'error',...options});
  const post=(route,body,signal)=>call(route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal});
@@ -26,6 +27,14 @@ export function askRoutes(fetchImpl=fetch,exaKey=''){
   const response=await post('/api/show',{model},AbortSignal.timeout(3000));
   const match=response.ok&&/^num_ctx\s+(\d+)/m.exec((await response.json()).parameters||'');
   return match?Number(match[1]):4096;
+ }
+
+ // Chat and pictures share one graphics card. Ollama finishes any answer in progress before it lets go.
+ async function makeRoom(){
+  try{
+   const {models=[]}=await(await call('/api/ps',{signal:AbortSignal.timeout(3000)})).json();
+   for(const model of MODELS)if(models.some(m=>m.name===model+':latest'))await post('/api/generate',{model,keep_alive:0},AbortSignal.timeout(5000));
+  }catch{/* Ollama is closed, so there is nothing to make room for. */}
  }
 
  // "How old is he?" means nothing to a search engine, so a follow-up is reworded from the chat.
@@ -44,7 +53,26 @@ export function askRoutes(fetchImpl=fetch,exaKey=''){
   let data;
   try{data={running:true,models:await Promise.all((await installed()).map(async name=>({name,context:await contextSize(name)})))};}
   catch{data={running:false,models:[]};}
-  res.json({data:{...data,exaKey:!!exaKey}}); // Whether a key is set, never the key.
+  res.json({data:{...data,exaKey:!!exaKey,pictures:!!pictures?.ready()}}); // Whether a key is set, never the key.
+ });
+
+ // The microphone button. The words come back to the page; nothing is sent to a model here.
+ r.get('/speech',(_req,res)=>res.json({data:{ready:!!speech?.ready()}}));
+ r.post('/speech',raw({type:'audio/wav',limit:MAX_RECORDING}),async(req,res)=>{
+  if(!speech)throw new ApiError(409,'The microphone is not set up on this computer.');
+  const stop=new AbortController();res.on('close',()=>stop.abort());
+  try{const text=await speech.text(req.body,stop.signal);if(!stop.signal.aborted)res.json({data:{text}});}
+  catch(error){if(!stop.signal.aborted)throw error;}
+ });
+
+ r.post('/pictures',async(req,res)=>{
+  if(!pictures)throw new ApiError(409,'Picture making is not set up on this computer.');
+  const job=pictures.accept(req.body||{}),stop=new AbortController();
+  // Closing the page or pressing Stop also stops the drawing.
+  res.on('close',()=>stop.abort());
+  res.set('Cache-Control','no-store').type('application/x-ndjson');
+  await pictures.run(job,stop.signal,value=>{if(!stop.signal.aborted)res.write(JSON.stringify(value)+'\n');},makeRoom);
+  res.end();
  });
 
  r.post('/chat',async(req,res)=>{
@@ -63,6 +91,7 @@ export function askRoutes(fetchImpl=fetch,exaKey=''){
   let upstream,chat=messages.map(({role,content})=>({role,content}));
   try{
    if(!(await installed()).includes(model))throw new ApiError(409,`${model} is not installed in Ollama.`);
+   await pictures?.rest();
    if(web){
     open();send({status:'Searching the web…'});
     const results=await search(await searchWords(model,chat,stop.signal),chat.at(-1).content,stop.signal);

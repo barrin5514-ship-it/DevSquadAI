@@ -410,3 +410,5 @@ dialog.ai-draft {width:min(38rem,94vw);max-height:85vh;overflow:auto}
 @media(prefers-reduced-motion:reduce){.run-bar i,.run-step[data-status=active] .run-mark{animation:none!important}.run-bar i{width:100%;opacity:.55}}
 .chat-first .chat-notice{flex-wrap:wrap}.chat-first .chat-notice-label{flex:1 1 100%}
 .run-slot:has(.chat-live-activity:not(:empty)){margin-top:10px}
+
+.talk{white-space:nowrap}.talk.listening{border-color:#e0708c!important;background:#5a2036!important;color:#fff}

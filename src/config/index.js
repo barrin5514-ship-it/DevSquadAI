@@ -20,6 +20,10 @@ export function loadConfig(env = process.env) {
   // Optional. The Ask page searches without it, at a lower limit.
   config.exaKey = (env.EXA_API_KEY||'').trim();
   if (config.exaKey && !/^[\x21-\x7e]{8,200}$/.test(config.exaKey)) throw new Error('Invalid configuration: EXA_API_KEY');
+  // Optional. The Ask page makes pictures with the ComfyUI portable folder named here.
+  config.pictureFolder = env.PICTURE_ENGINE_FOLDER?.trim() ? path.resolve(env.PICTURE_ENGINE_FOLDER.trim()) : '';
+  // Optional. The microphone button uses the Whisper folder named here.
+  config.speechFolder = env.SPEECH_ENGINE_FOLDER?.trim() ? path.resolve(env.SPEECH_ENGINE_FOLDER.trim()) : '';
   // Keep the retired callback token available to redact legacy credentials.
   config.studioZapier = {callbackToken: env.STUDIO_ZAPIER_CALLBACK_TOKEN || ''};
   return Object.freeze(config);

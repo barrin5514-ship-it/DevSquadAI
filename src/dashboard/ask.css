@@ -62,3 +62,15 @@ a{color:#c8a4ff}
  h1{flex-basis:100%}
 }
 .waiting{color:var(--muted);font-style:italic}
+.shape{align-self:center;font-size:13px;color:var(--muted)}
+.shape select{padding:5px 8px}
+#picture-choice{flex:0 1 auto}
+#picture-choice~#send,#picture-choice~#stop{margin-left:auto}
+.web:first-of-type{flex:0 1 auto}
+.made{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
+.found .made .picture{margin:0}
+.found .made img{aspect-ratio:auto;height:auto}
+.made .picture>a:last-child{display:inline-block;padding:7px 9px}
+@media(max-width:760px){.made{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.talk{white-space:nowrap}
+.talk.listening{border-color:#e0708c;background:#5a2036}
