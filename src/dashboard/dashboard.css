@@ -360,3 +360,40 @@ body.studio-app{--studio-base:#0c0e17;--studio-panel:#11141f;--studio-line:#2c30
 .owner-question{border:1px solid #8a6a35;background:#241d13;border-radius:8px;padding:10px;display:grid;gap:7px}.owner-question h3{margin:0;font-size:13px;color:#f0d7a8}.owner-question textarea{min-height:54px}.owner-question button{width:fit-content}
 
 .plan-progress{border:1px solid #414c68;border-radius:8px;padding:9px;margin-top:8px;background:#151b2a}.plan-progress h3{font-size:12px;margin:0 0 5px;color:#d9c8ff}.plan-progress p{margin:2px 0;font-size:11px}
+/* Progress card: one calm summary per run; every record stays under technical details. */
+.run-card{flex:none;border:1px solid #393653;border-radius:12px;background:#181526;padding:16px 18px;margin:0 0 18px;max-width:80ch}
+.run-card[data-latest=false],.run-card[data-outcome=none]{padding:9px 14px;background:transparent}
+.empty-conversation>.run-card{display:none}
+.run-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px 14px;flex-wrap:wrap}
+.run-title{margin:0;font-size:16px;font-weight:600;color:#f5f0ff}
+.run-card[data-latest=false] .run-title{font-size:13px;font-weight:500;color:#c0b1d3}
+.run-clock,.run-step-time{font-size:12px;color:#b3a9c9;font-variant-numeric:tabular-nums}
+.run-card[data-outcome=ready] .run-title,.run-card[data-outcome=finished] .run-title{color:#9ae6c2}
+.run-card[data-latest=true][data-outcome=paused] .run-title,.run-card[data-latest=true][data-outcome=stopped] .run-title{color:#f5dfac}
+.run-bar{height:6px;margin:14px 0 4px;border-radius:3px;background:#2c2742;overflow:hidden;position:relative}
+.run-bar i{position:absolute;inset:0 auto 0 0;width:35%;border-radius:3px;background:#8f72ff;animation:run-slide 1.8s linear infinite}
+@keyframes run-slide{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
+.run-body .run-hint{margin:8px 0 6px;font-size:13px;line-height:1.6;color:#c9c0dc}
+.run-steps{list-style:none;margin:8px 0 0;padding:0}
+.run-step{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #2c2742}
+.run-mark{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:50%;font-size:13px;background:#2c2742;color:#c0b1d3}
+.run-step-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.run-step-text strong,.run-step-text small{display:block}
+.run-step-text strong{font-size:14px;font-weight:500;color:#e2e5ef}
+.run-step-text small{font-size:12px;color:#b3a9c9}
+.run-step[data-status=waiting] strong{color:#a79dbd}
+.run-step[data-status=active] strong{font-weight:600}
+.run-step[data-status=done] .run-mark,.run-step[data-status=earlier] .run-mark{background:#1d4637;color:#9ae6c2}
+.run-step[data-status=problem] .run-mark,.run-step[data-status=paused] .run-mark{background:#4a3b1a;color:#f5dfac}
+.run-step[data-status=active] .run-mark{background:none;border:3px solid #3b335a;border-top-color:#a68cff;animation:run-spin 1s linear infinite}
+@keyframes run-spin{to{transform:rotate(360deg)}}
+.run-actions{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0 4px;border-top:1px solid #2c2742}
+.chat-first .run-actions .owner-decision{margin:0;align-self:auto}
+.run-details{margin-top:10px;border:0;padding:0;background:none}
+.run-details>summary,.prompt-more>summary,.plan-progress>summary{font-size:12px;color:#b3a9c9;cursor:pointer}
+.run-records{margin-top:12px;max-height:420px;overflow:auto}
+.chat-first .run-slot .chat-live-activity{border:0;padding:0;margin:6px 0 0}
+.prompt-more{border:0;padding:0;background:none;align-self:center}.prompt-more>button{margin:6px 6px 0 0}
+@media(prefers-reduced-motion:reduce){.run-bar i,.run-step[data-status=active] .run-mark{animation:none!important}.run-bar i{width:100%;opacity:.55}}
+.chat-first .chat-notice{flex-wrap:wrap}.chat-first .chat-notice-label{flex:1 1 100%}
+.run-slot:has(.chat-live-activity:not(:empty)){margin-top:10px}

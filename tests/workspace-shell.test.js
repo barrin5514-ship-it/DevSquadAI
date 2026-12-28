@@ -34,7 +34,7 @@ function fixture(saved='{}',unavailable=false){
  const document={body,createElement:t=>new Element(t),querySelector:s=>s==='.sidebar'?sidebar:null,getElementById:id=>ids[id]||all(body).find(n=>n.id===id),addEventListener:(k,fn)=>listeners[k]=fn};
  const context=vm.createContext({document,window:{},localStorage:{getItem:k=>{if(unavailable)throw Error('disabled');return storage.get(k);},setItem:(k,v)=>{if(unavailable)throw Error('disabled');storage.set(k,v);}}});
  vm.runInContext(fs.readFileSync(new URL('../src/dashboard/workspace-shell.js',import.meta.url),'utf8'),context);
- return {body,root,menu,layoutButton,sidebar,storage,listeners,render:state=>context.window.workspaceShell.render(state),get:(name)=>all(body).find(n=>n.attrs['aria-label']===name)};
+ return {context,body,root,menu,layoutButton,sidebar,storage,listeners,render:state=>context.window.workspaceShell.render(state),get:(name)=>all(body).find(n=>n.attrs['aria-label']===name)};
 }
 test('layout controls persist, reset, and close by Escape without provider access',()=>{
  const f=fixture();f.layoutButton.onclick();assert.equal(f.menu.hidden,false);f.menu.children.find(b=>b.textContent==='Show Live preview').onclick();assert.equal(JSON.parse([...f.storage.values()][0]).previewClosed,false);f.listeners.keydown({key:'Escape'});assert.equal(f.menu.hidden,true);f.menu.children.find(b=>b.textContent==='Reset layout').onclick();assert.equal(JSON.parse([...f.storage.values()][0]).previewClosed,true);
@@ -58,3 +58,8 @@ test('normal dashboard serves shell asset under existing same-origin policy with
 });
 
 test('all secondary pages retain one studio shell and shared navigation without constructing a second workspace',()=>{const f=fixture();f.body.classes.delete('coding-workspace');for(const view of ['projects','team','tasks','tools','history','workspace','approvals','activity','settings','styles','zapier']){f.render({view,data:{studio:{projects:[],chats:[]}}});assert.ok(f.body.classes.has('studio-app'));assert.ok(f.body.classes.has('workspace-secondary'));assert.ok(!f.body.classes.has('coding-workspace'));assert.equal(all(f.root).some(n=>n.className==='workspace-canvas'),false);}});
+test('opening the preview from the chat keeps its section open instead of closing it again',()=>{
+ const f=fixture();assert.ok(f.body.classes.has('preview-closed'));
+ f.context.window.workspaceShell.showTools('chat-preview-tools');
+ assert.ok(!f.body.classes.has('preview-closed'));assert.equal(JSON.parse(f.storage.get('devsquad.workspace.layout.v1')).previewClosed,false);
+});

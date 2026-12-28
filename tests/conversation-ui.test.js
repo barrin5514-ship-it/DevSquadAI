@@ -108,7 +108,7 @@ test('expired Builder-only approval keeps Send disabled without dispatch',()=>{c
 
 test('a requested Stop is shown as status rather than a new paused-error banner',()=>{const f=fixture({status:'running'});f.context.value={id:'c',status:'stopping',state:{phase:'builder',alert:'Stopping the current worker. No new turn will start.'},events:[],executions:[]};vm.runInContext('window.workspaceConversation.updateActivity(value)',f.context);assert.equal(all(f.main).find(n=>n.className==='chat-notice').hidden,true);assert.equal(f.button('Stop').hidden,false);assert.equal(f.button('Stop').disabled,true);assert.equal(f.calls.length,0);});
 
-test('compact status distinguishes approval required, expired approval and pending independent review',()=>{const f=fixture();f.context.samples=[{status:'ready',state:{executionMode:'builder-only'}},{status:'ready',state:{executionMode:'builder-only',runApproval:{expiresAt:'2000-01-01'}}},{status:'paused',state:{builderCompleted:true}},{status:'running',state:{}}];const labels=vm.runInContext('samples.map(window.workspaceConversation.statusLabel)',f.context);assert.deepEqual(Array.from(labels),['Awaiting approval','Approval expired','Review pending','running']);assert.equal(f.calls.length,0);});
+test('compact status distinguishes approval required, expired approval and pending independent review',()=>{const f=fixture();f.context.samples=[{status:'ready',state:{executionMode:'builder-only'}},{status:'ready',state:{executionMode:'builder-only',runApproval:{expiresAt:'2000-01-01'}}},{status:'paused',state:{builderCompleted:true}},{status:'running',state:{}}];const labels=vm.runInContext('samples.map(window.workspaceConversation.statusLabel)',f.context);assert.deepEqual(Array.from(labels),['Awaiting approval','Approval expired','Review pending','Working']);assert.equal(f.calls.length,0);});
 
 test('expired bounded team approval disables recovery with its reason rather than presenting Resume as routine',()=>{const f=fixture({status:'paused',statePatch:{runApproval:{expiresAt:'2000-01-01',requestId:'old',maxCalls:3,perRole:1}},detailPatch:{resume:{available:true,phase:'tester',reason:'Saved Tester step'},executions:[]}});assert.equal(f.button('Resume testing').disabled,true);assert.match(f.button('Resume testing').title,/expired/);assert.match(f.main.textContent,/No worker can resume/);assert.equal(f.calls.length,0);});
 
@@ -153,7 +153,7 @@ test('completed DeepSeek reply failure explains the JSON error and offers same-c
  assert.equal(notice.hidden,false);
  assert.match(notice.textContent,/DeepSeek returned an invalid JSON reply/);
  assert.match(f.main.textContent,/Write access active for this step/);
- const retry=notice.children.find(n=>n.tagName==='button'&&n.textContent==='Retry Builder stage');
+ const retry=notice.children.find(n=>n.tagName==='button'&&n.textContent==='Try building again');
  assert.ok(retry);
  assert.equal(f.calls.length,0);
  await retry.onclick();
@@ -162,7 +162,7 @@ test('completed DeepSeek reply failure explains the JSON error and offers same-c
  assert.equal(f.calls[0].body.mode,'resume');
  f.context.value.request_id='different-request';
  vm.runInContext('window.workspaceConversation.updateActivity(value)',f.context);
- assert.doesNotMatch(notice.textContent,/invalid JSON reply|Retry Builder stage/);
+ assert.doesNotMatch(notice.textContent,/invalid JSON reply|Try building again/);
 });
 
 test('the bottom of a paused chat offers current stage retry after the latest edit was saved without dispatch',async()=>{
@@ -171,7 +171,7 @@ test('the bottom of a paused chat offers current stage retry after the latest ed
  f.context.value={id:'c',status:'paused',version:17,state:{phase:'builder',roles:{builder:'deepseek'},runApproval:{mode:'team-send'}},resume:{available:true,phase:'builder'},events};
  vm.runInContext('window.workspaceConversation.updateActivity(value)',f.context);
  const bottom=f.main.querySelector('.chat-live-activity');
- const retry=bottom.children.find(n=>n.tagName==='button'&&n.textContent==='Retry Builder stage');
+ const retry=bottom.children.find(n=>n.tagName==='button'&&n.textContent==='Try building again');
  assert.ok(retry);
  assert.equal(f.calls.length,0);
  await retry.onclick();
@@ -228,10 +228,10 @@ test('a council disagreement explains the failed Tester, saved Builder checkpoin
  assert.match(f.main.textContent,/Recorded reason: Codex \(Personal\) stopped while testing: workspace routing discovery timed out\./);
  assert.match(f.main.textContent,/Repair council: no fix applied/);
  assert.match(f.main.textContent,/Builder checkpoint: saved and verified/);
- const retry=f.button('Retry Tester stage');assert.ok(retry);await retry.onclick();
+ const retry=f.button('Try testing again');assert.ok(retry);await retry.onclick();
  assert.equal(f.calls[0].route,'/studio/chats/c/retry');assert.equal(f.calls[0].body.mode,'resume');assert.equal(f.calls[0].body.expectedVersion,22);
  vm.runInContext('window.workspaceConversation.updateActivity(value)',f.context);
- assert.match(f.main.textContent,/Failed stage: Tester/);assert.ok(f.button('Retry Tester stage'));
+ assert.match(f.main.textContent,/Failed stage: Tester/);assert.ok(f.button('Try testing again'));
 });
 
 test('an unknown worker outcome never exposes a retry action even after local process exit',()=>{
@@ -239,4 +239,67 @@ test('an unknown worker outcome never exposes a retry action even after local pr
  f.context.value={id:'c',status:'paused',version:23,state:{phase:'tester',roles:{builder:'deepseek',tester:'codex-personal',reviewer:'claude-code'},runApproval:{mode:'team-send'},failure:{agent:'codex-personal',phase:'tester',code:'timeout',unknownOutcome:true},alert:'Worker outcome is unknown. No verified checkpoint was accepted.',writeAccess:{status:'released',unknownOutcome:true}},resume:{available:false,phase:'tester',reason:'Worker outcome is unknown; verify the previous worker before retrying.'},events:[]};
  vm.runInContext('window.workspaceConversation.updateActivity(value)',f.context);
  assert.doesNotMatch(f.main.textContent,/Retry Tester stage/);assert.match(f.main.textContent,/Worker outcome is unknown/);assert.equal(f.calls.length,0);
+});
+// The progress card: one run is told as a few steps, with every saved event kept underneath.
+const at=seconds=>new Date(Date.UTC(2026,0,1,0,0,seconds)).toISOString();
+const run=(...rows)=>rows.map(([kind,content={},agent],i)=>({id:i+1,kind,content,agent,created_at:at(i*10)}));
+const began=phase=>['worker_started',{activePhase:phase},{builder:'deepseek',tester:'codex-personal',reviewer:'claude-code'}[phase]];
+const saved=['files_saved',{files:[{path:'index.html'},{path:'app.js'}]},'deepseek'];
+const passed=['test_results',{tests:{executed:true,passed:true,summary:'ok'}},'codex-personal'],failed=['test_results',{tests:{executed:true,passed:false,summary:'no'}},'codex-personal'];
+const approved=['independent_review',{decision:'approved',summary:'fine'},'claude-code'];
+const cardsOf=f=>all(f.main).filter(n=>n.className?.split(' ')[0]==='run-card');
+const stepsOf=card=>all(card).filter(n=>n.className==='run-step').map(n=>n.dataset.status);
+const shown=node=>node.className==='run-details'?'':(node.text||'')+' '+node.children.map(shown).join(' ');
+
+test('a running build shows its steps, and technical records stay folded but complete',()=>{
+ const events=run(['message',{text:'Build it'}],['run_requested'],began('builder'),['writer_lease'],['api_usage'],saved,began('tester'));
+ const f=fixture({status:'running',events}),[card]=cardsOf(f);
+ assert.deepEqual(stepsOf(card),['done','active','waiting']);
+ assert.match(shown(card),/Step 2 of 3/);assert.match(shown(card),/DeepSeek saved 2 files/);assert.doesNotMatch(shown(card),/writer.lease|api usage/i);
+ const details=all(card).find(n=>n.className==='run-details');assert.notEqual(details.open,true);assert.match(details.textContent,/technical details \(6\)/i);
+ assert.deepEqual(all(f.main).filter(n=>n.dataset.eventId!==undefined).map(n=>n.dataset.eventId),[1,2,3,4,5,6,7]);
+ assert.ok(all(card).some(n=>n.className==='run-bar'));
+});
+test('a failed test is shown as a fix in progress and never as a pass',()=>{
+ const events=run(['message',{text:'Build it'}],began('builder'),saved,began('tester'),failed,['correction_started',{corrections:1}],began('builder'));
+ const f=fixture({status:'running',events}),[card]=cardsOf(f);
+ assert.deepEqual(stepsOf(card),['active','waiting','waiting']);assert.match(shown(card),/Fixing a problem/);assert.match(shown(card),/Will test the fix/);assert.doesNotMatch(shown(card),/tests passed/i);
+});
+test('finished work offers a look, a change and keeping it, and only Keep it accepts',async()=>{
+ const events=run(['message',{text:'Build it'}],began('builder'),saved,began('tester'),passed,began('reviewer'),approved,['ready_for_owner']);
+ const f=fixture({status:'awaiting_owner',events}),[card]=cardsOf(f);
+ assert.deepEqual(stepsOf(card),['done','done','done']);assert.match(shown(card),/ready/i);assert.match(shown(card),/tests passed/i);assert.ok(!all(card).some(n=>n.className==='run-bar'));
+ const opened=[];f.context.window.workspacePreview={open(){opened.push('open');}};f.context.window.workspaceShell={showTools(id){opened.push(id);}};
+ await f.button('See my page').onclick();assert.deepEqual(opened,['chat-preview-tools','open']);
+ await f.button('Ask for a change').onclick();assert.equal(f.calls.length,0);
+ await f.button('Keep it').onclick();assert.deepEqual(f.calls.map(c=>c.route),['/studio/chats/c/accept']);
+});
+test('finished work without a page offers its files instead',()=>{
+ const f=fixture({status:'awaiting_owner',events:run(['message',{text:'x'}],began('builder'),['files_saved',{files:[{path:'add.mjs'}]},'deepseek'],['ready_for_owner'])});
+ assert.equal(f.button('See my page'),undefined);assert.ok(f.button('See the files'));
+});
+test('a paused run says where it stopped, shows no moving bar and does not claim success',()=>{
+ const f=fixture({status:'paused',events:run(['message',{text:'x'}],began('builder'),saved,began('tester'),['error',{alert:'stopped'}])}),[card]=cardsOf(f);
+ assert.deepEqual(stepsOf(card),['done','paused','waiting']);assert.match(shown(card),/Paused while testing/);assert.ok(!all(card).some(n=>n.className==='run-bar'));assert.equal(f.button('Keep it'),undefined);
+});
+test('a retry of the last step says the earlier steps were already done, and older attempts shrink',()=>{
+ const f=fixture({status:'running',events:run(['message',{text:'Build it'}],began('builder'),saved,['error',{}],['retry_started',{text:'Build it'}],began('reviewer'))}),cards=cardsOf(f);
+ assert.equal(cards.length,2);assert.deepEqual(stepsOf(cards[0]),[]);assert.match(shown(cards[0]),/Stopped while building/);
+ assert.deepEqual(stepsOf(cards[1]),['earlier','earlier','active']);assert.match(shown(cards[1]),/Already done/);
+ assert.match(f.main.textContent,/You tried again/);
+});
+test('live events move the card forward without redrawing the page or losing the draft',()=>{
+ const events=run(['message',{text:'x'}],began('builder'));const f=fixture({status:'running',events});f.write('My draft');
+ f.context.value={id:'c',status:'running',state:{phase:'tester'},events:[...events,...run(['a'],['b'],saved,began('tester')).slice(2)],executions:[]};
+ vm.runInContext('window.workspaceConversation.updateActivity(value);window.workspaceConversation.updateActivity(value)',f.context);
+ const [card]=cardsOf(f);assert.deepEqual(stepsOf(card),['done','active','waiting']);assert.match(all(card).find(n=>n.className==='run-details').textContent,/\(3\)/);
+ assert.equal(all(f.main).find(n=>n.tagName==='textarea').value,'My draft');
+});
+test('a saved message without a run gets no progress card steps, and a question to the owner stays visible',()=>{
+ const f=fixture({events:run(['message',{text:'Fix it'}],['method_clarification',{question:'What should change?'}])});
+ assert.equal(cardsOf(f).filter(c=>stepsOf(c).length).length,0);assert.match(shown(f.main),/What should change\?/);
+});
+test('status words are plain',()=>{
+ const f=fixture();f.context.samples=['awaiting_owner','running','accepted','paused'].map(status=>({status,state:{}}));
+ assert.deepEqual([...vm.runInContext('samples.map(window.workspaceConversation.statusLabel)',f.context)],['Ready for you','Working','Finished','Paused']);
 });
