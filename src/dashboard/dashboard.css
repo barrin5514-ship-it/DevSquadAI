@@ -414,3 +414,7 @@ dialog.ai-draft {width:min(38rem,94vw);max-height:85vh;overflow:auto}
 .run-slot:has(.chat-live-activity:not(:empty)){margin-top:10px}
 
 .talk{white-space:nowrap}.talk.listening{border-color:#e0708c!important;background:#5a2036!important;color:#fff}
+
+.skill-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}.skill-list li{border:1px solid var(--border);border-radius:12px;padding:12px 14px;min-width:0}.skill-list li.off strong{color:var(--muted)}.skill-switch{display:flex;align-items:center;gap:10px;min-height:32px;cursor:pointer}.skill-switch input{width:20px;height:20px;flex:none;margin:0}.skill-list p{margin:4px 0 6px}.skill-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+/* The narrow sidebar sits beside the page. Without this, small windows push the page below it. */
+.studio-app.workspace-rail .sidebar{position:fixed}

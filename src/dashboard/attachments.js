@@ -38,7 +38,7 @@
  // Returns null for anything that is not readable text.
  async function plain(file){
   const bytes=new Uint8Array(await file.slice(0,READ).arrayBuffer()),wide=bytes[0]===0xff&&bytes[1]===0xfe;
-  try{const text=new TextDecoder(wide?'utf-16le':'utf-8',{fatal:true}).decode(bytes,{stream:true});return text.includes('\0')?null:text+(file.size>READ?'\n(cut here: the file is longer)':'');}catch{return null;}
+  try{const text=new TextDecoder(wide?'utf-16le':'utf-8',{fatal:true}).decode(bytes,{stream:file.size>READ});return text.includes('\0')?null:text+(file.size>READ?'\n(cut here: the file is longer)':'');}catch{return null;}
  }
  async function read(file){
   if(file.type.startsWith('image/')||PHOTO.test(file.name))return {kind:'Picture',pictures:[await photo(file)],text:'(picture)',photo:file};

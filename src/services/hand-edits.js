@@ -2,12 +2,18 @@ import fs from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {hashText} from './project-files.js';
 import {safeWorkspaceContent} from './workspace-inspection.js';
+import {resumePlan} from './studio-recovery.js';
 
 // Files the owner changed outside Dev Squad after the team approved them.
 const latest=(studio,id)=>new Map(studio.db.prepare('SELECT relative_path,next_hash,next_content FROM studio_revisions WHERE chat_id=? ORDER BY rowid').all(id).map(r=>[r.relative_path,r]));
 const names=files=>files.map(f=>f.path+' ('+f.change+')');
 
 export function handEdits(studio,job){
+ // The owner kept editing while a check was running or paused.
+ if(job.state.handEdits&&['paused','stopped'].includes(job.status)&&!studio.lock(job.id)){
+  const {changedFiles,complete}=resumePlan(studio,job);
+  return changedFiles?.length?{files:changedFiles.map(({path,change})=>({path,change})),complete:!!complete}:null;
+ }
  const approved=job.state.review?.artifactHash;
  if(job.status!=='awaiting_owner'||!approved)return null;
  const current=studio.root(job.project_id).fileHashes();
@@ -37,7 +43,9 @@ export function recordHandEdits(studio,job,edits,at){
   safeWorkspaceContent(studio,{path,content});
   studio.db.prepare('INSERT INTO studio_revisions VALUES (?,?,?,?,?,?,?,?)').run(randomUUID(),job.id,path,change==='added'?null:old.next_content,content,change==='added'?null:old.next_hash,hash,at);
  }
- return {removedByHand:[...removed],handEdits:{files:names(edits.files).slice(0,40),complete:edits.complete&&edits.files.length<=40}};
+ // A second round still names the files from the first one.
+ const earlier=(job.state.handEdits?.files||[]).filter(name=>!edits.files.some(f=>name.startsWith(f.path+' ('))),all=[...names(edits.files),...earlier];
+ return {removedByHand:[...removed],handEdits:{files:all.slice(0,40),complete:edits.complete&&job.state.handEdits?.complete!==false&&all.length<=40}};
 }
 
 export const handEditNote=(edits,phase)=>({...edits,note:'The team approved an earlier version. The owner then changed '+(edits.files.length?'these files':'some files')+' outside Dev Squad'+(edits.complete?'.':', and there may be others.')+(phase==='tester'?' Test what the change affects. Update an earlier test only where the change was clearly meant to alter that behavior. If the change broke something, let the test fail.':' Do not assume the change is right. Check that it fits the request and that the tests cover it.')});

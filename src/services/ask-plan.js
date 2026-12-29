@@ -24,9 +24,11 @@ const line=(value,max)=>typeof value==='string'?value.replace(/\s+/g,' ').trim()
 const lines=(value,most)=>[...new Set((Array.isArray(value)?value:[]).map(v=>line(v,1000)).filter(Boolean))].slice(0,most);
 // The model gets sums wrong, and a wrong expected amount would fail a correct build.
 // So a check may only contain exact amounts that the person gave.
-const amounts=text=>text.match(/\d+\.\d+/g)||[];
+// Whole numbers without a currency ("try 3 times") are not amounts.
+const numbers=list=>(list||[]).map(n=>Number(n.replace(/[^\d.]/g,'')));
+const amounts=text=>numbers(text.match(/[$€£]\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*\.\d+|\d[\d,]*(?=\s*(?:dollars?|euros?|pounds?)\b)/gi)),given=text=>numbers(text.match(/\d[\d,]*(?:\.\d+)?/g));
 export function readPlan(text,said=''){
- const value=JSON.parse(text),plan={about:line(value.about,4000),users:line(value.users,1000),must:lines(value.must,100),checks:lines(value.tests,100).filter(check=>amounts(check).every(n=>amounts(said).includes(n))),name:line(value.name,100),questions:lines(value.questions,3)};
+ const value=JSON.parse(text),plan={about:line(value.about,4000),users:line(value.users,1000),must:lines(value.must,100),checks:lines(value.tests,100).filter(check=>amounts(check).every(n=>given(said).includes(n))),name:line(value.name,100),questions:lines(value.questions,3)};
  if(!plan.about)throw Error('Empty plan');
  return plan;
 }

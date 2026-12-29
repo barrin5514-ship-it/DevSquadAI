@@ -49,8 +49,8 @@ export function blueprintProblems(plan,contents,stepsDone=Infinity){
   const text=contents.get(entry.file);
   if(typeof text!=='string'||!isCodeFile(entry.file))continue;
   const from=moduleExports(text);
-  // A browser script that exports nothing keeps its promises on the page.
-  if(from.kind==='none')continue;
+  // A browser script that exports nothing keeps its promises on the page. An .mjs file has no other way than exporting.
+  if(from.kind==='none'&&!/\.mjs$/i.test(entry.file))continue;
   for(const wanted of entry.provides)if(name.test(wanted)&&!from.has(wanted))problems.push(entry.file+' does not provide '+wanted+', which the blueprint promises to other files. Add it.'+change);
  }
  return problems;

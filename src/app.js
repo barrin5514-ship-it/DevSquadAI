@@ -66,6 +66,7 @@ export function createApp(config, options = {}) {
     app.get('/team-file-explorer.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/file-explorer.js',import.meta.url))));
     app.get('/team-project-navigation.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/project-navigation.js',import.meta.url))));
     app.get('/team-projects.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/projects.js',import.meta.url))));
+    app.get('/team-skills.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/skills.js',import.meta.url))));
     app.get('/team-history.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/history.js',import.meta.url))));
     app.get('/team-preview.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/preview.js',import.meta.url))));
     app.get('/team-live-workspace.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/live-workspace.js',import.meta.url))));

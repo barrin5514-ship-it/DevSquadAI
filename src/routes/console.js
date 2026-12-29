@@ -101,6 +101,12 @@ export function consoleRoutes(team,service,access,ai,transport){
  r.get('/studio/projects/:id/preview/frame',(req,res)=>team.preview.frame(req.params.id,req.query.generation,res));
  r.get('/studio/projects/:id/preview/external',(req,res)=>{const s=team.preview.current(req.params.id,req.query.generation);res.redirect(s.origin+(s.entryPath||s.lastPath||'/'));});
  r.post('/studio/projects',(req,res)=>{team.fields(req.body,['name']);send(res,team.studio.project(req.body),201);});
+ const skills=team.studio.skills;
+ r.get('/studio/skills',(req,res)=>send(res,{skills:skills.list(),limits:skills.limits}));
+ r.post('/studio/skills',(req,res)=>send(res,skills.save(req.body)));
+ r.post('/studio/skills/:id/turn',(req,res)=>send(res,skills.turn(req.params.id,req.body)));
+ r.post('/studio/skills/:id/remove',(req,res)=>{team.fields(req.body,[]);send(res,skills.remove(req.params.id));});
+ r.get('/studio/chats/:id/lesson',(req,res)=>send(res,skills.lesson(req.params.id)));
  const planBuilds=new PlanBuilds(team);
  r.get('/studio/plan-team',(req,res)=>send(res,planBuilds.choices()));
  r.post('/studio/plan-builds',async(req,res)=>send(res,await planBuilds.start(req.body),202));

@@ -4,6 +4,7 @@ import {ApiError} from '../middleware/errors.js';
 import {hasVisibleText} from '../middleware/ai-validation.js';
 import {defaultRoles} from './big-three.js';
 import {directWorkers} from './direct-team.js';
+import {safeWorkspaceContent} from './workspace-inspection.js';
 
 const MAX_BYTES=20000; // The team reads at most 24,000 bytes of task.
 const clean=value=>typeof value==='string'?value.replace(/\s*\n\s*/g,' ').trim():'';
@@ -34,22 +35,31 @@ export class PlanBuilds{
  start(body){
   this.team.fields(body,['requestId','name','folder','roles','plan'],['requestId','name','roles','plan']);
   if(typeof body.requestId!=='string'||!/^[A-Za-z0-9-]{1,100}$/.test(body.requestId))throw new ApiError(400,'That request could not be read. Refresh the page and try again.');
-  const saved=this.team.db.prepare('SELECT id,project_id FROM studio_chats WHERE request_id=?').get(body.requestId);
+  const saved=this.team.db.prepare("SELECT id,project_id FROM studio_chats WHERE request_id=? OR id IN (SELECT chat_id FROM studio_events WHERE kind='run_requested' AND json_extract(content,'$.requestId')=?)").get(body.requestId,body.requestId);
   if(saved)return {projectId:saved.project_id,chatId:saved.id};
-  const attempt=this.attempts.get(body.requestId)||{};this.attempts.set(body.requestId,attempt);
+  let attempt=this.attempts.get(body.requestId)||this.unfinished(body.requestId);
+  // Someone removed the new project's folder before the team started, so it begins again.
+  if(!attempt.running&&attempt.projectId&&this.team.projectConnections.missing(attempt.projectId))attempt={};
+  this.attempts.set(body.requestId,attempt);
   return attempt.running||=this.run(body,attempt).then(result=>{this.attempts.delete(body.requestId);return result;},error=>{if(attempt.projectId)attempt.running=null;else this.attempts.delete(body.requestId);throw error;});
  }
+ // A project made before a restart, when the team had not started on it yet.
+ unfinished(requestId){
+  const made=this.team.db.prepare('SELECT project_id,chat_id FROM plan_builds WHERE request_id=?').get(requestId);if(!made)return {};
+  try{this.team.studio.assertKept(made.project_id);return {projectId:made.project_id,chatId:made.chat_id};}catch{return {};}
+ }
+ note(requestId,{projectId,chatId}){this.team.db.prepare('INSERT INTO plan_builds VALUES (?,?,?,?) ON CONFLICT(request_id) DO UPDATE SET project_id=excluded.project_id,chat_id=excluded.chat_id').run(requestId,projectId,chatId||null,new Date().toISOString());}
  async run(body,attempt){
   const {studio,projectConnections}=this.team,text=planText(body.name,body.plan),roles=studio.roleManager.validate(body.roles);
-  this.team.safe({text});
+  this.team.safe({text});safeWorkspaceContent(studio,{name:body.name,text});
   // If starting fails after this point, trying again carries on with the same project.
   if(!attempt.projectId){
    const folder=clean(body.folder),{receipt}=projectConnections.inspect({kind:'created',name:body.name,...(folder?{folder,initializeGit:true}:{})});
-   attempt.projectId=(await projectConnections.confirm({receipt,confirmed:true})).project.id;
+   attempt.projectId=(await projectConnections.confirm({receipt,confirmed:true})).project.id;this.note(body.requestId,attempt);
   }
   const {projectId}=attempt,settings=studio.roleManager.get(projectId);
   if(JSON.stringify(settings.roles)!==JSON.stringify(roles)){studio.roleManager.update(projectId,{version:settings.version,roles});attempt.chatId=null;}
-  attempt.chatId||=studio.session(projectId,{}).id;
+  attempt.chatId||=studio.session(projectId,{}).id;this.note(body.requestId,attempt);
   const proposal=studio.runScope.sendProposal(attempt.chatId);
   if(proposal.issues.length)throw new ApiError(409,proposal.issues[0]);
   studio.start(projectId,{chatId:attempt.chatId,requestId:body.requestId,expectedVersion:proposal.version,proposalHash:proposal.hash,message:{text,submissionId:body.requestId},...(proposal.availabilityFallback?{availabilityFallback:true}:{}),...(proposal.limits.council?{repairCouncil:true}:{})},{requireTeamProposal:true});

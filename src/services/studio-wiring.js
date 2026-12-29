@@ -8,9 +8,9 @@ const generated=/(?:^|\/)(?:node_modules|dist|build|generated|coverage|\.[^/]+)\
 export const isCodeFile=name=>isCode(name)&&!generated.test(name);
 const word='[A-Za-z_$][\\w$]*';
 
-// Blanks out comments and the inside of strings, keeping every position the same.
-function mask(source){
- const out=source.split(''),blank=(from,to)=>{for(let i=from;i<to&&i<out.length;i++)if(out[i]!=='\n')out[i]=' ';};
+// Blanks out comments and, unless keepText is set, the inside of strings. Every position stays the same.
+export function mask(source,{keepText=false}={}){
+ const out=source.split(''),hide=(from,to)=>{for(let i=from;i<to&&i<out.length;i++)if(out[i]!=='\n')out[i]=' ';},blank=(from,to)=>{if(!keepText)hide(from,to);};
  const template=start=>{
   let i=start+1,from=i;
   while(i<source.length){
@@ -39,8 +39,8 @@ function mask(source){
   const c=source[i],next=source[i+1];
   if(inner&&c==='{')depth++;
   if(inner&&c==='}'&&!depth--)return i+1;
-  if(c==='/'&&next==='/'){let end=source.indexOf('\n',i);if(end<0)end=source.length;blank(i,end);i=end;continue;}
-  if(c==='/'&&next==='*'){let end=source.indexOf('*/',i+2);end=end<0?source.length:end+2;blank(i,end);i=end;continue;}
+  if(c==='/'&&next==='/'){let end=source.indexOf('\n',i);if(end<0)end=source.length;hide(i,end);i=end;continue;}
+  if(c==='/'&&next==='*'){let end=source.indexOf('*/',i+2);end=end<0?source.length:end+2;hide(i,end);i=end;continue;}
   if(c==='"'||c==="'"){const end=quoted(i);blank(i+1,end-1);i=end;before=c;continue;}
   if(c==='`'){i=template(i);before=c;continue;}
   if(c==='/'&&(!before||/[(,=:[!&|?{;+\-*%~^<>]/.test(before)||/(?:^|[^\w$.])(?:return|typeof|case|in|of|delete|void|throw|new)\s*$/.test(source.slice(Math.max(0,i-12),i)))){
@@ -87,6 +87,13 @@ function moreNames(masked,from){
  return {names,sure};
 }
 
+// True for a statement of its own that is not inside a block, a call or a condition.
+function alwaysRuns(masked,at){
+ const before=masked.slice(0,at),last=before.trimEnd();
+ if((before.match(/[{([]/g)||[]).length!==(before.match(/[})\]]/g)||[]).length)return false;
+ return !last||/[;}]$/.test(last)||before.slice(last.length).includes('\n')&&!/(?:[)=,&|?:(+]|\belse|\bdo)$/.test(last);
+}
+
 export function moduleExports(content,masked=mask(content)){
  const names=new Set();let open=false,kind='none';
  const add=name=>{names.add(name);};
@@ -97,7 +104,14 @@ export function moduleExports(content,masked=mask(content)){
   else if(/^[{[]/.test(m[3]||''))open=true;
   else if(m[3]){add(m[3]);if(/^(?:const|let|var)$/.test(m[2])){const more=moreNames(masked,m.index+m[0].length);more.names.forEach(add);if(!more.sure)open=true;}}
  }
- for(const m of masked.matchAll(/\bexport\s*\{([^}]*)\}/g)){kind='esm';for(const part of m[1].split(',')){const name=part.trim().split(/\s+as\s+/).at(-1);if(name)add(name);}}
+ for(const m of masked.matchAll(/\bexport\s*\{([^}]*)\}/g)){
+  kind='esm';let at=m.index+m[0].indexOf('{')+1;
+  for(const part of m[1].split(',')){
+   // export {value as "a name"}: the text inside the quotes is only in the original.
+   const quoted=/(["'])([^"']*)\1\s*$/.exec(part),name=quoted?content.slice(at+quoted.index+1,at+quoted.index+1+quoted[2].length):part.trim().split(/\s+as\s+/).at(-1);
+   if(name)add(name);at+=part.length+1;
+  }
+ }
  if(/\bexport\s*\*/.test(masked)){kind='esm';open=true;}
  for(const m of masked.matchAll(/(?<![\w$.])(module\s*\.\s*)?exports(?![\w$])/g)){
   const rest=masked.slice(m.index+m[0].length);
@@ -105,7 +119,10 @@ export function moduleExports(content,masked=mask(content)){
   if(kind==='none')kind='cjs';
   if(single){add(single[1]);continue;}
   const object=/^\s*=\s*\{/.exec(rest);
-  if(m[1]&&object){const found=objectKeys(masked,m.index+m[0].length+object[0].length-1);found.names.forEach(add);if(!found.sure)open=true;continue;}
+  if(m[1]&&object){
+   // A replacement drops everything exported before it, if it always runs.
+   if(alwaysRuns(masked,m.index)){names.clear();open=false;}
+   const found=objectKeys(masked,m.index+m[0].length+object[0].length-1);found.names.forEach(add);if(!found.sure)open=true;continue;}
   if(new RegExp('^\\s*\\.\\s*'+word).test(rest))continue; // only reading its own export
   open=true;
  }

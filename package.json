@@ -10,6 +10,7 @@
     "start": "node --use-system-ca src/server.js",
     "checklist": "node scripts/checklist.js",
     "test": "node scripts/test-serial.js",
+    "exam": "node scripts/exam.js",
     "backup": "node scripts/backup.js",
     "verify:free": "node --use-system-ca scripts/verify-free-developers.js",
     "verify:deepseek": "node --use-system-ca scripts/verify-deepseek.js",

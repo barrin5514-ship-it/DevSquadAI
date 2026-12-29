@@ -16,7 +16,8 @@ export function independentRoles(roles) {
 export function assertIndependentPhase(studio, job, phase, agent) {
   if (job.state.executionMode === 'builder-only' || phase === 'builder') return;
   const events=studio.detail(job.id).events;
-  const boundary=events.findLastIndex(e=>e.kind==='followup_origin');
+  // A follow-up or a new build starts from finished work, so earlier builders no longer count.
+  const boundary=events.findLastIndex(e=>e.kind==='followup_origin'||e.kind==='retry_started'&&e.content?.mode==='new');
   const builders = events.slice(boundary+1)
     .filter(e => ['build_saved', 'builder_only_saved'].includes(e.kind)).map(e => e.agent);
   if (phase === 'tester' && [...builders, job.state.roles.builder].some(a => workerFamily(a) === workerFamily(agent)))

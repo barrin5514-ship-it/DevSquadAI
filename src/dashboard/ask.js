@@ -3,7 +3,10 @@
  const $=id=>document.getElementById(id),KEY='devsquad.ask.chats.v1',MODEL_KEY='devsquad.ask.model.v1',WEB_KEY='devsquad.ask.web.v1',OPEN_KEY='devsquad.ask.open.v1',REPLY_TOKENS=4096,WEB_CHARS=15000;
  let token='',exaKey=false,canDraw=false,canEdit=false,canSwap=false,models=[],chat=null,running=null;
 
- function load(){try{const list=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(list)?list:[];}catch{return [];}}
+ // One damaged chat must not stop the page from opening. Whatever can be read is kept.
+ const readable=m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string';
+ const repair=c=>c&&typeof c==='object'&&typeof c.id==='string'?{...c,title:typeof c.title==='string'?c.title:'Untitled chat',messages:Array.isArray(c.messages)?c.messages.filter(readable):[]}:null;
+ function load(){try{const list=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(list)?list.map(repair).filter(Boolean):[];}catch{return [];}}
  function store(list){try{localStorage.setItem(KEY,JSON.stringify(list));return true;}catch{return false;}}
  // Re-read before writing so a second Ask tab does not lose its chats.
  function save(item){const saved=store([item,...load().filter(c=>c.id!==item.id)]);drawChats();return saved;}
@@ -206,7 +209,11 @@
  $('web').onchange=()=>{if($('web').checked)$('picture').checked=false;controls();try{localStorage.setItem(WEB_KEY,$('web').checked?'on':'off');}catch{/* The choice still applies to this visit. */}reach();};
  try{$('web').checked=localStorage.getItem(WEB_KEY)==='on';}catch{/* Off is the safe default. */}
  reach();
- window.addEventListener('storage',event=>{if(event.key===KEY)drawChats();});
+ window.addEventListener('storage',event=>{
+  if(event.key!==KEY)return;
+  // Take in what another tab added to this chat, so the next save here keeps it.
+  const newer=!running&&chat&&load().find(c=>c.id===chat.id);if(newer&&JSON.stringify(newer)!==JSON.stringify(chat)){chat=newer;draw();}else drawChats();
+ });
  window.addEventListener('focus',()=>{if(!running&&!models.length)connect();});
  // A refresh comes back to the chat this tab was in.
  try{chat=load().find(c=>c.id===sessionStorage.getItem(OPEN_KEY))||null;}catch{/* Start on a new chat. */}

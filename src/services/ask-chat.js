@@ -113,6 +113,7 @@ export function askRoutes(fetchImpl=fetch,exaKey='',pictures=null,speech=null){
    if(!(await installed()).includes(model))throw new ApiError(409,`${model} is not installed in Ollama.`);
    await pictures?.rest();
    const response=await post('/api/chat',{model,stream:false,think:false,format:PLAN_FORMAT,options:{num_predict:MAX_REPLY_TOKENS,...PLAN_OPTIONS},messages:[{role:'system',content:PLAN_SYSTEM},...messages.map(m=>withFiles(m,m)),{role:'user',content:PLAN_REQUEST}]},stop.signal);
+   if(!response.ok)throw new ApiError(502,'Ollama could not write the plan. Try again.');
    reply=await response.json();
   }catch(error){if(stop.signal.aborted)return;throw error instanceof ApiError?error:new ApiError(503,'Ollama is not running. Open the Ollama app, then try again.');}
   let plan;try{plan=readPlan(reply.message.content,messages.filter(m=>m.role==='user').map(m=>m.content+' '+(m.files||'')).join(' '));}catch{throw new ApiError(502,'The plan did not come out right. Try again.');}
