@@ -17,13 +17,14 @@ function safe(studio,value){
  if(containsWorkspaceCredentials(studio.team,value))throw new ApiError(403,'Content may contain a credential and was withheld.');
  return value;
 }
+const damagedText='Warning: some characters in this file are damaged (not valid UTF-8). They show as \uFFFD here, so this is not the exact file.';
 function readable(studio,projectId,relative){
  const repo=studio.root(projectId),target=repo.resolve(relative);
  if(!supported.test(relative))throw new ApiError(415,'Only supported text and code files can be opened');
  if(!fs.existsSync(target)||!fs.statSync(target).isFile())throw new ApiError(404,'Project file not found');
  if(fs.statSync(target).size>limit)throw new ApiError(413,'This file is larger than the 128 KB viewer limit');
- const content=fs.readFileSync(target,'utf8');if(content.includes('\0')||(content.match(/\uFFFD/g)||[]).length>content.length/20)throw new ApiError(415,'Binary files cannot be displayed as code');
- return safe(studio,{path:relative,content,hash:hashText(content),summary:explain(relative,content)});
+ const bytes=fs.readFileSync(target),content=bytes.toString('utf8'),damaged=!Buffer.from(content).equals(bytes);if(content.includes('\0')||(content.match(/\uFFFD/g)||[]).length>content.length/20)throw new ApiError(415,'Binary files cannot be displayed as code');
+ return safe(studio,{path:relative,content,hash:hashText(damaged?bytes:content),...(damaged?{warning:damagedText}:{}),summary:{...explain(relative,content),...(damaged?{overview:damagedText}:{})}});
 }
 export function explain(relative,content){
  const tests=/(?:test|spec)\.[cm]?[jt]sx?$/i.test(relative),parts=[],functions=[...content.matchAll(/\b(?:function\s+|(?:const|let)\s+)([a-zA-Z_$][\w$]*)\s*(?:\(|=\s*(?:async\s*)?\([^)]*\)\s*=>)/g)].map(m=>m[1]).slice(0,6);

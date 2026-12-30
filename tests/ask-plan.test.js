@@ -71,6 +71,21 @@ test('Build it creates the project and starts the chosen team with the whole pla
  while(!f.worked.length)await new Promise(setImmediate);
  assert.equal(f.worked[0].agent,'claude-code');
 });
+test('the team also gets the owner’s own words, which win over the written plan, and hand changes win over both',async t=>{
+ const f=await fixture(t),said='Two people can never book the same slot.\n\nFlat fix is $25',r=await f.build({plan:{...plan,must:['Only two people can book the same slot','Flat fix costs $30'],said,changed:['Flat fix costs $30']}});
+ assert.equal(r.status,202,r.error?.message);const goal=f.studio.get(r.data.chatId).state.goal;
+ assert.ok(goal.includes(said),'the words must arrive unchanged');
+ assert.match(goal,/own words[^\n]*follow (these|the owner)/i);assert.ok(goal.indexOf('Changed by the owner')>goal.indexOf(said));assert.match(goal,/Changed by the owner[^\n]*win[^\n]*\n- Flat fix costs \$30/);
+ assert.equal((await f.build({requestId:'b2',plan:{...plan,said:5}})).status,400);
+});
+test('a check with a clock time the person never gave is left out',async t=>{
+ const f=await fixture(t,{reply:{...written,tests:['A 4:30 PM booking is accepted','A booking at 8:59 is refused','A 4 PM booking works','A 16:00 booking works','A 9:00 AM booking works','Sunday is refused']}});
+ const r=await f.post('/api/ask/plan',{model:'my-ai-fast',messages:[{role:'user',content:'Open 9 AM to 5pm. The last booking starts at 4 PM.'}]});
+ assert.deepEqual(r.data.checks,['A 4 PM booking works','A 16:00 booking works','A 9:00 AM booking works','Sunday is refused']);
+});
+test('a damaged list of users is left empty instead of shown',async t=>{
+ const f=await fixture(t,{reply:{...written,users:':['}});assert.equal((await f.post('/api/ask/plan',{model:'my-ai-fast',messages:chat})).data.users,'');
+});
 test('pressing Build it twice, or retrying after a lost answer, starts one build',async t=>{
  const f=await fixture(t),[a,b]=await Promise.all([f.build(),f.build()]),c=await f.build();
  assert.deepEqual([a.data,b.data],[c.data,c.data]);assert.equal(f.projects().length,1);

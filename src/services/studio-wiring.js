@@ -113,15 +113,17 @@ export function moduleExports(content,masked=mask(content)){
   }
  }
  if(/\bexport\s*\*/.test(masked)){kind='esm';open=true;}
+ // After module.exports is replaced, plain exports is a different object that nobody receives.
+ let replaced=false;const rebound=/(?<![\w$.])exports\s*=(?!=)/.test(masked);
  for(const m of masked.matchAll(/(?<![\w$.])(module\s*\.\s*)?exports(?![\w$])/g)){
   const rest=masked.slice(m.index+m[0].length);
   const single=new RegExp('^\\s*\\.\\s*('+word+')\\s*=(?!=)').exec(rest);
   if(kind==='none')kind='cjs';
-  if(single){add(single[1]);continue;}
+  if(single){if(m[1]||!replaced)add(single[1]);continue;}
   const object=/^\s*=\s*\{/.exec(rest);
   if(m[1]&&object){
    // A replacement drops everything exported before it, if it always runs.
-   if(alwaysRuns(masked,m.index)){names.clear();open=false;}
+   if(alwaysRuns(masked,m.index)){names.clear();open=false;replaced=!rebound;}
    const found=objectKeys(masked,m.index+m[0].length+object[0].length-1);found.names.forEach(add);if(!found.sure)open=true;continue;}
   if(new RegExp('^\\s*\\.\\s*'+word).test(rest))continue; // only reading its own export
   open=true;
@@ -132,13 +134,14 @@ export function moduleExports(content,masked=mask(content)){
 function uses(content,masked){
  const found=[];
  const target=quoteAt=>{const end=masked.indexOf(masked[quoteAt],quoteAt+1);return end<0?null:{spec:content.slice(quoteAt+1,end),end:end+1};};
- const listed=(text,from)=>text.includes('{')?[]:text.split(',').map(part=>part.trim()).filter(part=>part&&!part.startsWith('...')&&!/^type\s/.test(part)).map(part=>new RegExp('^('+word+')').exec(part)?.[1]).filter(Boolean).map(name=>({...from,name}));
+ const listed=(text,from)=>text.includes('{')?[]:text.split(',').map(part=>part.trim()).filter(part=>part&&!part.startsWith('...')&&!/^type\s/.test(part)).map(part=>new RegExp('^('+word+')(?:\\s*$|\\s*:(?![^{[]*=)|\\s+as\\s)').exec(part)?.[1]).filter(Boolean).map(name=>({...from,name}));
  // import x, {a as b} from './file.js'  and  export {a} from './file.js'
- for(const m of masked.matchAll(/\b(import|export)\s+([^'"`;()]*?)\s*from\s*(['"])/g)){
+ for(const m of masked.matchAll(/\b(import|export)(?:\s+|(?=[{*]))([^'"`;()]*?)\s*from\s*(['"])/g)){
   const file=target(m.index+m[0].length-1);if(!file)continue;
-  const clause=m[2],from={spec:file.spec};found.push(from);
+  // Without semicolons one match can start at an earlier  export {a}. Only the last statement has the file.
+  const last=/^[\s\S]*\b(import|export)\b([\s\S]*)$/.exec(m[2]),clause=(last?.[2]??m[2]).trim(),from={spec:file.spec};found.push(from);
   const braces=/\{([^}]*)\}/.exec(clause);if(braces)found.push(...listed(braces[1],from));
-  if(m[1]==='export')continue;
+  if((last?.[1]||m[1])==='export')continue;
   const all=new RegExp('\\*\\s*as\\s+('+word+')').exec(clause)?.[1];if(all)found.push({...from,all});
   const main=new RegExp('^('+word+')\\s*(?:,|$)').exec(clause)?.[1];if(main&&main!=='type')found.push({...from,name:'default',main});
  }
@@ -166,7 +169,7 @@ function calledOn(name,masked,declared=0){
  for(const called of [...seen]){
   const use='(?<![\\w$.])'+id+'\\s*\\??\\.\\s*'+called.replaceAll('$','\\$')+'(?![\\w$])';
   // Assigned here, or checked for first: the code handles it itself.
-  if(new RegExp(use+'\\s*(?:=(?!=)|&&)|typeof\\s+'+use+'|if\\s*\\(\\s*'+use+'\\s*\\)').test(masked)||called in Object.prototype||called in Function.prototype)seen.delete(called);
+  if(new RegExp(use+'\\s*(?:=(?!=)|&&)|typeof\\s+'+use+'|if\\s*\\(\\s*'+use+'\\s*\\)|!\\s*'+use+'(?!\\s*\\()').test(masked)||called in Object.prototype||called in Function.prototype)seen.delete(called);
  }
  return seen;
 }

@@ -3,7 +3,7 @@ import {hashText} from './project-files.js';
 const sensitive=/\b(?:authenticat\w*|authoriz\w*|login|sign[- ]in|permission\w*|credential\w*|secret\w*|password\w*|token\w*|private (?:data|account\w*|file\w*)|personal data|payment\w*|billing|sandbox\w*|isolation|traversal|cross[- ](?:account|project|tenant))\b/i;
 const text=(v,max=400)=>typeof v==='string'&&v.trim()&&v.length<=max?v.trim():null;
 const namedPass=(run,name)=>!!name&&run?.executed===true&&run.passed===true&&run.exitCode===0&&run.count>0&&run.names?.some(test=>test.name===name&&test.passed===true&&!test.skipped);
-const namedCheck=(run,text)=>{const reported=[...(run?.names||[]).map(test=>typeof test==='string'?{name:test,passed:true}:test),...(run?.outputExcerpt||[]).flatMap(record=>String(record.stdout||'').split(/\r?\n/).flatMap(line=>{const match=/^ok\s+\d+\s+-\s+(.+?)\s*$/.exec(line);return match?[{name:match[1].trim(),passed:true}]:[]}))].filter((test,index,all)=>all.findIndex(other=>other.name===test.name)===index);if(!text){const main=reported.filter(test=>/^maincheck\b/i.test(test.name));return main.length===1?main[0]:null;}const exact=reported.find(test=>test.name===text);if(exact)return exact;const embedded=reported.filter(test=>text.includes(test.name));return embedded.length===1?embedded[0]:null;};
+const namedCheck=(run,text)=>{const reported=[...(run?.names||[]).map(test=>typeof test==='string'?{name:test,passed:true}:test),...(run?.outputExcerpt||[]).flatMap(record=>String(record.stdout||'').split(/\r?\n/).flatMap(line=>{const match=/^ok\s+\d+\s+-\s+(?!.*# (?:SKIP|TODO)\b)(.+?)\s*$/i.exec(line);return match?[{name:match[1].trim(),passed:true}]:[]}))].filter((test,index,all)=>all.findIndex(other=>other.name===test.name)===index);if(!text){const main=reported.filter(test=>/^maincheck\b/i.test(test.name));return main.length===1?main[0]:null;}const exact=reported.find(test=>test.name===text);if(exact)return exact;const embedded=reported.filter(test=>text.includes(test.name));return embedded.length===1?embedded[0]:null;};
 
 export function namedChecks(evidence){
  const mainCheck=text(evidence?.mainCheck,240),dataBoundary=text(evidence?.dataBoundary);
@@ -29,7 +29,7 @@ export function builderVerification(requirements,evidence,checkpoint,run){
 
 export function independentVerification(plan,run,build){
  if(!build)return null;
- const names=[...(run?.names||[]).map(test=>typeof test==='string'?{name:test,passed:true}:test),...(run?.outputExcerpt||[]).flatMap(record=>String(record.stdout||'').split(/\r?\n/).flatMap(line=>{const match=/^ok\s+\d+\s+-\s+(.+?)\s*$/.exec(line);return match?[{name:match[1].trim(),passed:true}]:[]}))].filter((test,index,all)=>all.findIndex(other=>other.name===test.name)===index);
+ const names=[...(run?.names||[]).map(test=>typeof test==='string'?{name:test,passed:true}:test),...(run?.outputExcerpt||[]).flatMap(record=>String(record.stdout||'').split(/\r?\n/).flatMap(line=>{const match=/^ok\s+\d+\s+-\s+(?!.*# (?:SKIP|TODO)\b)(.+?)\s*$/i.exec(line);return match?[{name:match[1].trim(),passed:true}]:[]}))].filter((test,index,all)=>all.findIndex(other=>other.name===test.name)===index);
  const failure=text(plan?.failureCheck,240)||names.find(test=>/^failurecheck\b/i.test(test.name))?.name||null;
  const security=text(plan?.securityCheck,240)||names.find(test=>/^securitycheck\b/i.test(test.name))?.name||null;
  const planText=text(plan?.testPlan,6000)||(names.length?'Independent runner tests: '+names.map(test=>test.name).join('; '):null);

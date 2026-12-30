@@ -5,7 +5,7 @@ import {Router,json,raw} from 'express';
 import {ApiError} from '../middleware/errors.js';
 import {hasVisibleText} from '../middleware/ai-validation.js';
 import {MAX_RECORDING} from './speech.js';
-import {PLAN_FORMAT,PLAN_REQUEST,readPlan,PLAN_OPTIONS,PLAN_SYSTEM} from './ask-plan.js';
+import {PLAN_FORMAT,PLAN_REQUEST,readPlan,PLAN_OPTIONS,PLAN_SYSTEM,PLANNING_RULES,PLANNING_OPTIONS,planningNote,isPlanning} from './ask-plan.js';
 import {webSearch,searchPrompt,SEARCH_RULES} from './web-search.js';
 
 const OLLAMA='http://127.0.0.1:11434';
@@ -19,14 +19,18 @@ function withFiles({role,content},{files,images}={}){
  return {role,content:files?FILES_NOTE+'\n\n<attached>\n'+files+'\n</attached>\n\n'+content:content,...(images?.length?{images}:{})};
 }
 
+const tagsTimeout=20000;
+// A slow answer is not the same as a stopped program, and the advice differs.
+const unreachable=error=>error?.name==='TimeoutError'?new ApiError(503,'Ollama is running slowly because the computer is busy. Wait a moment, then try again.'):new ApiError(503,'Ollama is not running. Open the Ollama app, then try again.');
 export function askRoutes(fetchImpl=fetch,exaKey='',pictures=null,speech=null){
  const r=Router(),search=webSearch(fetchImpl,exaKey);
  const call=(route,options={})=>fetchImpl(OLLAMA+route,{redirect:'error',...options});
  const post=(route,body,signal)=>call(route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal});
 
  // Ollama can also list cloud models under local names. Those are never offered here.
- async function installed(){
-  const response=await call('/api/tags',{signal:AbortSignal.timeout(3000)});
+ async function installed(patience=3000){
+  // A busy computer can take a while to answer. Someone is waiting for a reply here, so be patient.
+  const response=await call('/api/tags',{signal:AbortSignal.timeout(patience)});
   if(!response.ok)throw Error('Ollama did not answer');
   const {models=[]}=await response.json();
   return MODELS.filter(name=>models.some(m=>m.name===name+':latest'&&!m.remote_host&&!m.remote_model));
@@ -110,12 +114,13 @@ export function askRoutes(fetchImpl=fetch,exaKey='',pictures=null,speech=null){
   const stop=new AbortController();res.on('close',()=>stop.abort());
   let reply;
   try{
-   if(!(await installed()).includes(model))throw new ApiError(409,`${model} is not installed in Ollama.`);
+   if(!(await installed(tagsTimeout)).includes(model))throw new ApiError(409,`${model} is not installed in Ollama.`);
    await pictures?.rest();
    const response=await post('/api/chat',{model,stream:false,think:false,format:PLAN_FORMAT,options:{num_predict:MAX_REPLY_TOKENS,...PLAN_OPTIONS},messages:[{role:'system',content:PLAN_SYSTEM},...messages.map(m=>withFiles(m,m)),{role:'user',content:PLAN_REQUEST}]},stop.signal);
    if(!response.ok)throw new ApiError(502,'Ollama could not write the plan. Try again.');
    reply=await response.json();
-  }catch(error){if(stop.signal.aborted)return;throw error instanceof ApiError?error:new ApiError(503,'Ollama is not running. Open the Ollama app, then try again.');}
+  }catch(error){if(stop.signal.aborted)return;throw error instanceof ApiError?error:unreachable(error);}
+  if(reply?.done_reason==='length')throw new ApiError(502,'The plan was cut short before it was finished. Try again, or plan it in two smaller parts.');
   let plan;try{plan=readPlan(reply.message.content,messages.filter(m=>m.role==='user').map(m=>m.content+' '+(m.files||'')).join(' '));}catch{throw new ApiError(502,'The plan did not come out right. Try again.');}
   res.json({data:plan});
  });
@@ -131,20 +136,21 @@ export function askRoutes(fetchImpl=fetch,exaKey='',pictures=null,speech=null){
   const send=value=>res.write(JSON.stringify(value)+'\n'),open=()=>res.set('Cache-Control','no-store').type('application/x-ndjson');
   let upstream,chat=messages.map(({role,content})=>({role,content}));
   try{
-   if(!(await installed()).includes(model))throw new ApiError(409,`${model} is not installed in Ollama.`);
+   if(!(await installed(tagsTimeout)).includes(model))throw new ApiError(409,`${model} is not installed in Ollama.`);
    await pictures?.rest();
+   const planning=isPlanning(messages);
    if(web){
     open();send({status:'Searching the web…'});
     const results=await search(await searchWords(model,chat,stop.signal),chat.at(-1).content,stop.signal);
     send({web:{query:results.query,sources:results.found.map(({title,url,date})=>({title,url,date})),images:results.images,videos:results.videos,note:results.note},status:'Reading what was found…'});
-    chat=[{role:'system',content:SEARCH_RULES},...chat.slice(0,-1),{role:'user',content:searchPrompt(chat.at(-1).content,results)}];
-   }
-   const added=chat.length-messages.length;chat=chat.map((m,i)=>withFiles(m,messages[i-added]));
-   upstream=await post('/api/chat',{model,stream:true,think:false,options:{num_predict:MAX_REPLY_TOKENS},messages:chat},stop.signal);
+    chat=[{role:'system',content:planning?PLANNING_RULES+'\n\n'+SEARCH_RULES:SEARCH_RULES},...chat.slice(0,-1),{role:'user',content:searchPrompt(chat.at(-1).content,results)}];
+   }else if(planning)chat=[{role:'system',content:PLANNING_RULES},...chat];
+   const added=chat.length-messages.length;chat=chat.map((m,i)=>withFiles(m,messages[i-added]));if(planning)chat.at(-1).content+=planningNote(messages);
+   upstream=await post('/api/chat',{model,stream:true,think:false,options:{num_predict:MAX_REPLY_TOKENS,...(isPlanning(messages)?PLANNING_OPTIONS:{})},messages:chat},stop.signal);
   }catch(error){
    if(stop.signal.aborted)return;
    if(res.headersSent){send({error:/^The web search/.test(error.message)?error.message:'The local model could not answer. Check that Ollama is open, then try again.'});return res.end();}
-   throw error instanceof ApiError?error:new ApiError(503,'Ollama is not running. Open the Ollama app, then try again.');
+   throw error instanceof ApiError?error:unreachable(error);
   }
   if(!upstream.ok||!upstream.body){
    if(!res.headersSent)throw new ApiError(502,'The local model could not answer. Try again.');

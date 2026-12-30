@@ -58,7 +58,7 @@ export function parseDemoCli(agent,raw,maxOutputBytes=65536,{singleFinal=false,a
   // Workers are told these fields exist. An empty one asks for nothing.
   if(allowContext&&data&&typeof data==='object')for(const key of ['ownerQuestion','toolRequests'])if(data[key]===null||Array.isArray(data[key])&&!data[key].length)delete data[key];
   if(allowContext&&Array.isArray(data?.files))data.report=readableReport(data.report);
-  const keys=Object.keys(data||{}).filter(key=>!(allowContext&&key==='contextRequests'||allowMethod&&key==='methodEvidence')).sort().join(',');
+  const keys=Object.keys(data||{}).filter(key=>!(allowContext&&['contextRequests','ownerQuestion','toolRequests'].includes(key)||allowMethod&&key==='methodEvidence')).sort().join(',');
   if(!data||!['files,report','files,report,review'].includes(keys)||typeof data.report!=='string'||!data.report.trim()||data.report.length>6000||!Array.isArray(data.files))deny('Worker result does not match the demo contract');
  }catch(error){onFailure?.(text,error,safeUsage);throw error;}
  onReply?.(text);

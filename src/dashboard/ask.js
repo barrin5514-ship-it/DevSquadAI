@@ -176,8 +176,9 @@
     const history=recent(target.messages),job=running={chat:target,text:'',web:null,pictures:[],wait:'Writing up the plan. This usually takes under a minute…',body:null,stop:new AbortController()};plan.close();draw();
     try{
      const {data}=await(await request('/api/ask/plan',{method:'POST',signal:job.stop.signal,headers:{'content-type':'application/x-ask+json'},body:JSON.stringify({model:$('model').value,messages:await packed(history.list)})})).json();
-     const {questions,...draft}=data,note=[history.dropped&&'This chat is long, so its oldest messages were not read. Check that nothing from the start is missing.',target.messages.some(m=>m.files)&&'Files you attached were read for this plan, but they are not sent to the team. You can add them on the Build page.'].filter(Boolean).join(' ');
-     target.plan={...draft,answers:questions.map(question=>({question,answer:''})),requestId:crypto.randomUUID(),messages:target.messages.length,note};save(target);
+     const {questions,...draft}=data,note=[target.messages.reduce((n,m)=>n+(m.role==='user'?m.content.length+2:0),0)>8000&&'You wrote a lot, so only the newest part of your own words is on this page.',history.dropped&&'This chat is long, so its oldest messages were not read. Check that nothing from the start is missing.',target.messages.some(m=>m.files)&&'Files you attached were read for this plan, but they are not sent to the team. You can add them on the Build page.'].filter(Boolean).join(' ');
+     const words=target.messages.filter(m=>m.role==='user').map(m=>m.content.trim()).join('\n\n');
+     target.plan={...draft,written:[...draft.must,...draft.checks],said:words.slice(-8000),answers:questions.map(question=>({question,answer:''})),requestId:crypto.randomUUID(),messages:target.messages.length,note};save(target);
     }finally{running=null;}
    }
    if(chat===target){const twins=sameName(load(),target),note=chatNote(target);$('plan-from').textContent='Written from your chat “'+target.title+'”'+(note?' ('+note.replace(/[.\s]+$/,'')+').':'.')+(twins?' You have '+(twins===1?'another chat':twins+' other chats')+' with this name, so check that this is the right one.':'');plan.show(target.plan,team,target.plan.note);draw();$('plan-title').focus();$('plan').scrollTop=0;}else draw();

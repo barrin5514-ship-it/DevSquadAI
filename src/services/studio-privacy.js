@@ -1,4 +1,6 @@
 const removed='[private value removed]';
+// A Basic sign-in is base64: no hyphens, and it has digits, padding or mixed capitals. "Basic tune-up" is just a name.
+export const basicSignIn=/\b[Bb](?:asic|ASIC)\s+(?=[A-Za-z0-9+/=]*(?:[0-9+=]|[a-z][A-Z]))[A-Za-z0-9+/=]{8,}(?![-\w+/=])/g;
 const label=String.raw`(?:[a-z][\w-]*[_-])?(?:password|passwd|(?:client[_-]?)?secret|(?:api|access|private)[_-]?key|(?:access[_-]?|refresh[_-]?|id[_-]?)?token|authorization)`;
 const credentialField=new RegExp(`^${label}$`,'i');
 const quotedSetting=new RegExp(String.raw`\b${label}["']?[ \t]*[:=][ \t]*(?:"(?:\\.|[^"\\\r\n]){8,}"|'(?:\\.|[^'\\\r\n]){8,}')`,'gi');
@@ -20,7 +22,8 @@ function redact(text,known){
   .replace(/https?:\/\/hooks\.zapier\.com\/hooks\/catch\/[^\s"'<>]+/gi,removed)
   .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>/@]+:[^\s"'<>/@]+@/gi,removed)
   .replace(/\bAuthorization["']?[ \t]*[:=][ \t]*["']?(?:Bearer|Basic)[ \t]+[a-z0-9_+/.=-]+/gi,removed)
-  .replace(/\b(?:Bearer|Basic)[ \t]+(?=[a-z0-9_+/.=-]*[0-9_+/.=-])[a-z0-9_+/.=-]{8,}/gi,removed)
+  .replace(basicSignIn,removed)
+  .replace(/\bBearer[ \t]+(?=[a-z0-9_+/.=-]*[0-9_+/.=-])[a-z0-9_+/.=-]{8,}/gi,removed)
   .replace(quotedSetting,removed).replace(bareSetting,removed).replace(token,removed);
  for(const value of known)result=result.replaceAll(value,removed);
  return result;

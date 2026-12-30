@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import {ApiError} from '../middleware/errors.js';
 import {hashText} from './project-files.js';
+import {provesNothing} from './studio-check-guard.js';
 import {installedDependencyHash} from './studio-npm-runner.js';
 
 // Two logins for Codex are still the same AI family, not independent reviewers.
@@ -11,6 +12,37 @@ export function independentRoles(roles) {
   if (workerFamily(roles.tester) === workerFamily(roles.reviewer))
     throw new ApiError(409, 'The Reviewer must be independent of the Tester, including its model family.');
   return roles;
+}
+
+// A Reviewer may list a problem as a sentence or as fields such as file, problem and fix. Both count.
+export function findingText(value){
+ if(typeof value==='string')return value.trim();
+ if(Array.isArray(value))return value.map(findingText).filter(Boolean).join(' ');
+ if(!value||typeof value!=='object')return '';
+ const known=['file','problem','issue','requirement'],keys=[...known.filter(k=>k in value),...Object.keys(value).filter(k=>!known.includes(k))];
+ return keys.map(k=>[k,findingText(value[k])]).filter(([,text])=>text).map(([k,text])=>k.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ').toLowerCase().replace(/^./,c=>c.toUpperCase())+': '+text).join('\n');
+}
+// True when all that failed is the Tester's own file, because the file itself cannot be read as code.
+// True when every check that failed was written by the Tester.
+export function onlyTesterChecks(repo,run,provenance){
+ const own=(provenance?.files||[]).map(f=>f.path),read=file=>{try{return repo.read(file,512000).toString('utf8');}catch{return '';}};
+ const failed=(run.names||[]).filter(n=>n?.passed===false&&n.name).map(n=>n.name.slice(0,200));
+ const has=(files,name)=>files.some(file=>read(file).includes(name)),others=repo.list().filter(file=>/\.test\.[cm]?js$/.test(file)&&!own.includes(file));
+ return failed.length>0&&failed.every(name=>has(own,name)&&!has(others,name));
+}
+export function testFileBroken(failures,detail,provenance){
+ const theirs=(provenance?.files||[]).map(f=>f.path),named=failures.map(f=>f.replace(/[\\/]+/g,'/').replace(/^\.\//,'').trim()),error=/\bSyntaxError\b/;
+ const files=named.filter(name=>/\.test\.[cm]?js$/.test(name)&&!/\s/.test(name));
+ return files.length>0&&files.every(name=>theirs.includes(name))&&named.every(name=>files.includes(name)||error.test(name)||/^Unexpected (?:token|identifier|end)|has already been declared|^Invalid or unexpected token/.test(name))&&error.test(failures.join('\n')+'\n'+(detail||''));
+}
+// True when every problem is marked for the Tester or names only the Tester's own test files as the place to change.
+export function onlyTheirTests(findings,provenance){
+ const theirs=(provenance?.files||[]).map(f=>f.path),test=/[\w./-]+\.test\.[cm]?js\b/g;
+ return findings.length>0&&findings.every(value=>{
+  if(/^\s*\W{0,2}tester\s*:/i.test(typeof value==='string'?value:'')||[value?.for,value?.owner,value?.who].some(who=>typeof who==='string'&&/^\s*(?:the )?tester\s*$/i.test(who)))return true;
+  const place=typeof value?.file==='string'?value.file:typeof value==='string'?value.split(/[:\s]/,1)[0]:'',names=place.match(test)||[];
+  return names.length>0&&!place.replace(test,'').match(/\w/)&&names.every(name=>theirs.includes(name.replace(/^\.\//,'')));
+ });
 }
 
 export function assertIndependentPhase(studio, job, phase, agent) {
@@ -37,6 +69,7 @@ export function independentTestFiles(repo, files, tester, executionId, prior=nul
   if (!files.length) throw new ApiError(409, 'The Tester supplied no independent tests. Builder-authored tests cannot satisfy this gate.');
   if (files.some(f => !/\.test\.[cm]?js$/.test(f.path)))
     throw new ApiError(409, 'The tester may add independent test files, not change the implementation');
+  if (files.every(f => provesNothing(f.content))) throw new ApiError(409, 'None of the tests in '+files.map(f=>f.path).join(', ')+' can fail: they are empty, stop before the check, hide the failure or compare a value with itself. Write checks that fail when the app is wrong.');
   const changed = repo.changes(files).filter(f => f.before !== f.after || own && prior.files.some(old=>old.path===f.path&&old.hash===f.after));
   if (!changed.length) throw new ApiError(409, 'The Tester supplied no new or changed independent tests. Unchanged Builder tests are insufficient.');
   return {tester, executionId, files: changed.map(f => ({path:f.path, hash:f.after}))};

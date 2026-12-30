@@ -150,7 +150,7 @@ test('D97 the session capability token is required on the console API and never 
   const f = await fixture(t);
   const options = await f.api('GET', '/console/studio');
   assert.equal(options.status, 200, 'read-only console reads on this local server need no token');
-  const forged = await fetch(f.base + '/api/console/studio', {headers: {'x-dashboard-token': f.token.slice(0, -1) + '0'}});
+  const forged = await fetch(f.base + '/api/console/studio', {headers: {'x-dashboard-token': f.token.slice(0, -1) + (f.token.endsWith('0') ? '1' : '0')}});
   assert.equal(forged.status, 200, 'a read-only request is still served even with a wrong token');
   const changing = await fetch(f.base + '/api/console/settings/live', {
     method: 'POST',
@@ -160,7 +160,7 @@ test('D97 the session capability token is required on the console API and never 
   assert.equal(changing.status, 403, 'a changing request without the session token is refused');
   const wrong = await fetch(f.base + '/api/console/settings/live', {
     method: 'POST',
-    headers: {'content-type': 'application/json', 'x-dashboard-token': f.token.slice(0, -1) + '0'},
+    headers: {'content-type': 'application/json', 'x-dashboard-token': f.token.slice(0, -1) + (f.token.endsWith('0') ? '1' : '0')},
     body: JSON.stringify({enabled: true, confirmedFree: true})
   });
   assert.equal(wrong.status, 403, 'a changing request with a wrong token is refused');

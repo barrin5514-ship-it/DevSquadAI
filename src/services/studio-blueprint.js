@@ -9,6 +9,8 @@ const isTest=name=>/(?:^|\/)(?:tests?|verification)\/|\.test\.[cm]?js$/i.test(na
 const name=/^[A-Za-z_$][\w$]*$/;
 const fit=files=>{const kept=[];let size=0;for(const file of files.slice(0,maxFiles)){size+=Buffer.byteLength(JSON.stringify(file))+1;if(size>maxBytes)break;kept.push(file);}return kept;};
 
+// Windows treats Login.js and login.js as one file.
+const same=file=>file.toLowerCase();
 function cleanFile(value){
  const raw=typeof value?.file==='string'?value.file:value?.path;
  if(typeof raw!=='string'||!raw.trim()||raw.length>160)return null;
@@ -18,14 +20,14 @@ function cleanFile(value){
 
 export function mergeBlueprint(prior,value,steps=null){
  if(!Array.isArray(value))return prior||null;
- const files=new Map(prior?.source==='builder'?prior.files.map(entry=>[entry.file,entry]):[]);
+ const files=new Map(prior?.source==='builder'?prior.files.map(entry=>[same(entry.file),entry]):[]);
  for(const entry of value.slice(0,maxFiles)){
   const file=cleanFile(entry);if(!file)continue;
-  if(entry.removed===true){files.delete(file);continue;}
-  const old=files.get(file),step=Number.isSafeInteger(entry.step)&&entry.step>0&&(!steps||entry.step<=steps)?entry.step:old?.step;
+  if(entry.removed===true){files.delete(same(file));continue;}
+  const old=files.get(same(file)),step=Number.isSafeInteger(entry.step)&&entry.step>0&&(!steps||entry.step<=steps)?entry.step:old?.step;
   const provides=Array.isArray(entry.provides)?[...new Set(entry.provides.filter(v=>typeof v==='string').map(v=>v.trim().replace(/\(.*\)$/,'').slice(0,80)).filter(Boolean))].slice(0,maxNames):old?.provides||[];
   const purpose=typeof entry.purpose==='string'&&entry.purpose.trim()?entry.purpose.trim().slice(0,90):old?.purpose;
-  files.set(file,{file,...(step?{step}:{}),provides,...(purpose?{purpose}:{})});
+  files.set(same(file),{file:old?.file||file,...(step?{step}:{}),provides,...(purpose?{purpose}:{})});
  }
  return files.size?{source:'builder',files:fit([...files.values()])}:null;
 }
@@ -33,8 +35,8 @@ export function mergeBlueprint(prior,value,steps=null){
 // Files the Builder saved without listing them are added as they were built,
 // so every worker always has a complete list.
 export function builtBlueprint(plan,contents){
- const known=new Set(plan?.source==='builder'?plan.files.map(entry=>entry.file):[]);
- const built=[...contents].filter(([file,text])=>typeof text==='string'&&isCodeFile(file)&&!isTest(file)&&!known.has(file)).map(([file,text])=>({file,provides:[...moduleExports(text).names].slice(0,maxNames)}));
+ const known=new Set(plan?.source==='builder'?plan.files.map(entry=>same(entry.file)):[]);
+ const built=[...contents].filter(([file,text])=>typeof text==='string'&&isCodeFile(file)&&!isTest(file)&&!known.has(same(file))).map(([file,text])=>({file,provides:[...moduleExports(text).names].slice(0,maxNames)}));
  const planned=plan?.source==='builder'?plan.files:[];
  return planned.length||built.length?{source:planned.length?'builder':'saved files',files:fit([...planned,...built])}:null;
 }
@@ -42,11 +44,11 @@ export function builtBlueprint(plan,contents){
 // Promises are checked once the step that should keep them is saved.
 export function blueprintProblems(plan,contents,stepsDone=Infinity){
  if(plan?.source!=='builder')return [];
- const problems=[],change=' If the plan changed, return the corrected entry in methodEvidence.blueprint.';
+ const saved=new Map([...contents].map(([file,text])=>[same(file),text])),problems=[],change=' If the plan changed, return the corrected entry in methodEvidence.blueprint.';
  for(const entry of plan.files){
   if((entry.step??Infinity)>stepsDone)continue;
-  if(!contents.has(entry.file)){problems.push('The blueprint lists '+entry.file+', but that file is missing. Add it.'+change);continue;}
-  const text=contents.get(entry.file);
+  if(!saved.has(same(entry.file))){problems.push('The blueprint lists '+entry.file+', but that file is missing. Add it.'+change);continue;}
+  const text=saved.get(same(entry.file));
   if(typeof text!=='string'||!isCodeFile(entry.file))continue;
   const from=moduleExports(text);
   // A browser script that exports nothing keeps its promises on the page. An .mjs file has no other way than exporting.

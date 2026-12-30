@@ -60,6 +60,12 @@ test('a stopped Ollama gives a clear message',async t=>{
  assert.equal(response.status,503);assert.match((await response.json()).error.message,/Ollama is not running/);
  assert.deepEqual((await(await fetch(f.base+'/api/ask/status',{headers:{'x-dashboard-token':f.token}})).json()).data,{running:false,models:[],exaKey:false,pictures:false,edits:false,swaps:false});
 });
+test('an Ollama that is only slow is waited for longer, and is not called stopped',async t=>{
+ const limits=[],real=AbortSignal.timeout;t.mock.method(AbortSignal,'timeout',ms=>{limits.push(ms);return real.call(AbortSignal,ms);});
+ const f=await fixture(t,{chat:()=>{throw new DOMException('slow','TimeoutError');}}),response=await f.send(hello);
+ assert.equal(response.status,503);const {message}=(await response.json()).error;
+ assert.match(message,/running slowly.*busy/);assert.doesNotMatch(message,/not running/);assert.ok(Math.max(...limits)>=20000);
+});
 test('a reply that ends early is reported as an error',async t=>{
  const f=await fixture(t,{chat:()=>lines({message:{content:'Half'}})});
  assert.match(await(await f.send(hello)).text(),/stopped before finishing/);
@@ -70,4 +76,16 @@ test('Stop in the browser also stops the model',async t=>{
  const browser=new AbortController(),response=await f.send(hello,{signal:browser.signal});
  await response.body.getReader().read();browser.abort();
  assert.equal(await Promise.race([aborted,new Promise(resolve=>{setTimeout(resolve,3000,false);})]),true);
+});
+test('Ask gets its planning rules only in a chat about something to build, and keeps them for the answers',async t=>{
+ const f=await fixture(t,{chat:()=>lines({message:{content:'ok'}},{done:true,done_reason:'stop'})}),user=content=>({role:'user',content}),bot={role:'assistant',content:'What price?'};
+ const sent=async messages=>{await(await f.send({model:'my-ai-fast',messages})).text();return f.calls.at(-1).body.messages;};
+ const bookings=/real calendar date/;
+ for(const [messages,wanted] of [[[user('I want to build a tip calculator')],/Write no plan yet/],[[user('Plan a booking page'),bot,user('$20')],bookings],[[user('Plan a booking page. '+'Flat repair is $20. '.repeat(8))],bookings]]){
+  const [rules,...chat]=await sent(messages);assert.equal(rules.role,'system');assert.deepEqual(chat.slice(0,-1),messages.slice(0,-1));assert.ok(chat.at(-1).content.startsWith(messages.at(-1).content));
+  assert.match(chat.at(-1).content,wanted);
+  for(const rule of [/never both/i,/server/i,/real calendar date/i,/did not ask for/i,/no code/i])assert.match(rules.content,rule);
+ }
+ assert.doesNotMatch((await sent([user('Plan a tip calculator page. '+'You type the bill and pick a tip. '.repeat(5))])).at(-1).content,bookings,'booking rules only go with bookings');
+ for(const text of ['Hello','What is the plan for dinner?','How tall is the Eiffel Tower?','Make my email sound nicer'])assert.deepEqual(await sent([user(text)]),[user(text)]);
 });

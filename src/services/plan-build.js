@@ -16,11 +16,15 @@ export function planText(name,plan){
  if(!plan||typeof plan!=='object'||!hasVisibleText(plan.about))throw new ApiError(400,'Say what you want built first.');
  const lines=value=>{if(value!==undefined&&!Array.isArray(value))throw new ApiError(400,'That plan could not be read. Write it up again.');return (value||[]).map(clean).filter(Boolean);};
  if(plan.answers!==undefined&&!Array.isArray(plan.answers))throw new ApiError(400,'That plan could not be read. Write it up again.');
+ if(plan.said!==undefined&&typeof plan.said!=='string')throw new ApiError(400,'That plan could not be read. Write it up again.');
+ const said=(plan.said||'').trim();
  const answers=(plan.answers||[]).map(a=>({question:clean(a?.question),answer:clean(a?.answer)})).filter(a=>a.question);
  const text='Main goal: build this new project end to end.\n\nThe owner planned it in a chat and confirmed the plan below. Follow all of it.\n\nProject: '+clean(name)+'\nWhat it is: '+plan.about.trim()+
   (clean(plan.users)?'\nWho will use it: '+clean(plan.users):'')+
   list('Must be true of the finished project',lines(plan.must))+
   list('It is done when',lines(plan.checks))+
+  (said?'\n\nThe owner’s own words from the chat, oldest first. A small model wrote the plan above, with its checks, and can get things wrong. Where the two differ, follow the owner’s words, and the newest message first:\n<owner>\n'+said+'\n</owner>':'')+
+  list('Changed by the owner on the plan itself. These win over everything above',lines(plan.changed))+
   list('Decided by the owner',answers.filter(a=>a.answer).map(a=>a.question+' '+a.answer))+
   list('Not decided yet. Choose something simple and say what you chose',answers.filter(a=>!a.answer).map(a=>a.question));
  if(Buffer.byteLength(text)>MAX_BYTES)throw new ApiError(400,'This plan is too long for the team to read. Shorten it, or build it in two parts.');
@@ -36,11 +40,18 @@ export class PlanBuilds{
   this.team.fields(body,['requestId','name','folder','roles','plan'],['requestId','name','roles','plan']);
   if(typeof body.requestId!=='string'||!/^[A-Za-z0-9-]{1,100}$/.test(body.requestId))throw new ApiError(400,'That request could not be read. Refresh the page and try again.');
   const saved=this.team.db.prepare("SELECT id,project_id FROM studio_chats WHERE request_id=? OR id IN (SELECT chat_id FROM studio_events WHERE kind='run_requested' AND json_extract(content,'$.requestId')=?)").get(body.requestId,body.requestId);
-  if(saved)return {projectId:saved.project_id,chatId:saved.id};
+  const text=planText(body.name,body.plan),other=()=>{throw new ApiError(409,'This build already started from a different plan. Open that project, or press Turn this into a project again to build the new plan.');};
+  if(saved){
+   this.team.studio.assertKept(saved.project_id);
+   const sent=this.team.db.prepare("SELECT json_extract(content,'$.text') AS text FROM studio_events WHERE chat_id=? AND kind IN ('task','message') AND json_extract(content,'$.submissionId')=?").get(saved.id,body.requestId);
+   if(sent?.text&&sent.text!==text)other();
+   return {projectId:saved.project_id,chatId:saved.id};
+  }
   let attempt=this.attempts.get(body.requestId)||this.unfinished(body.requestId);
   // Someone removed the new project's folder before the team started, so it begins again.
   if(!attempt.running&&attempt.projectId&&this.team.projectConnections.missing(attempt.projectId))attempt={};
-  this.attempts.set(body.requestId,attempt);
+  if(attempt.running&&attempt.text!==text)other();
+  attempt.text=text;this.attempts.set(body.requestId,attempt);
   return attempt.running||=this.run(body,attempt).then(result=>{this.attempts.delete(body.requestId);return result;},error=>{if(attempt.projectId)attempt.running=null;else this.attempts.delete(body.requestId);throw error;});
  }
  // A project made before a restart, when the team had not started on it yet.

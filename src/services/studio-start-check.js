@@ -29,8 +29,8 @@ export const startCheckArgs=entry=>['--preserve-symlinks','--preserve-symlinks-m
 export function startCheckResult({exit,stdout}){
  const line=String(stdout||'').split(/\r?\n/).findLast(text=>text.startsWith(marker));
  let value=null;try{value=JSON.parse(line.slice(marker.length));}catch{}
- if(value?.ok)return {status:'passed',message:'The app started.'};
- if(!value)return exit===0?{status:'passed',message:'The app ran and finished normally.'}:{status:'unchecked',message:'The start check gave no clear result.'};
+ if(value?.ok&&exit===0)return {status:'passed',message:'The app started.'};
+ if(!value||value.ok)return exit===0?{status:'passed',message:'The app ran and finished normally.'}:{status:'unchecked',message:'The start check gave no clear result.'};
  // The sandbox blocks some networking, and packages are not installed for it.
  const blocked=['EACCES','EPERM','EADDRINUSE','ENOTFOUND','ETIMEDOUT','ECONNREFUSED','ERR_ACCESS_DENIED'].includes(value.code);
  const missingPackage=/^Cannot find (?:package|module) '(?![./\\]|[A-Za-z]:|file:)/.test(value.message);

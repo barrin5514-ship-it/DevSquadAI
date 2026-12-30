@@ -1,11 +1,11 @@
 // The confirm screen for Send to Build. It only shows and collects the plan; nothing starts until "Build it".
 (() => {
  const $=id=>document.getElementById(id),JOBS={builder:'Writes it',tester:'Tests it',reviewer:'Reviews it'};
- let open=false,questions=[],changed=()=>{};
+ let open=false,questions=[],written=[],changed=()=>{};
  const lines=text=>text.split('\n').map(line=>line.replace(/^\s*[-•*]\s+/,'').trim()).filter(Boolean);
  function field(label,input){const wrap=document.createElement('label'),name=document.createElement('span');name.textContent=label;wrap.append(name,input);return wrap;}
  function show(draft,team,note){
-  open=true;questions=draft.answers;
+  open=true;questions=draft.answers;written=draft.written||[...draft.must,...draft.checks];$('plan-said').value=draft.said||'';
   $('plan-name').value=draft.name;$('plan-about').value=draft.about;$('plan-users').value=draft.users;$('plan-must').value=draft.must.join('\n');$('plan-checks').value=draft.checks.join('\n');$('plan-folder').value=draft.folder||'';
   $('plan-questions').hidden=!questions.length;
   $('plan-answers').replaceChildren(...questions.map(({question,answer})=>{const input=document.createElement('input');input.value=answer;input.maxLength=1000;input.placeholder='Leave empty to let the team decide';return field(question,input);}));
@@ -13,7 +13,8 @@
   $('plan-note').textContent=note;$('plan-note').hidden=!note;
  }
  function read(){
-  return {name:$('plan-name').value.trim(),about:$('plan-about').value.trim(),users:$('plan-users').value.trim(),must:lines($('plan-must').value),checks:lines($('plan-checks').value),
+  const must=lines($('plan-must').value),checks=lines($('plan-checks').value);
+  return {said:$('plan-said').value.trim(),changed:[...must,...checks].filter(line=>!written.includes(line)),name:$('plan-name').value.trim(),about:$('plan-about').value.trim(),users:$('plan-users').value.trim(),must,checks,
    answers:questions.map(({question},i)=>({question,answer:$('plan-answers').querySelectorAll('input')[i].value.trim()})),folder:$('plan-folder').value.trim(),
    roles:Object.fromEntries([...$('plan-team').querySelectorAll('select')].map(s=>[s.dataset.role,s.value]))};
  }

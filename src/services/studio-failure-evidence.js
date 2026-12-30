@@ -1,5 +1,5 @@
 import {cleanReport} from './report-cleaning.js';
-import {redactWorkspaceCredentials,workspaceCredentialValues} from './studio-privacy.js';
+import {basicSignIn,redactWorkspaceCredentials,workspaceCredentialValues} from './studio-privacy.js';
 
 export const replyEvidenceCap=6144;
 // The whole cleaned reply is kept once, on this PC, so the failure can be replayed.
@@ -23,7 +23,7 @@ export function safeFailedReply(team,text,cap=replyEvidenceCap){
  for(const secret of workspaceCredentialValues(team).filter(s=>typeof s==='string'&&s.length>=4)){
   for(const variant of [secret,JSON.stringify(secret).slice(1,-1),encodeURIComponent(secret),Buffer.from(secret).toString('base64')])safe=safe.replaceAll(variant,'[secret removed]');
  }
- safe=safe.replace(/\b(?:Bearer|Basic)\s+[^"\s,]+/gi,'[authorization removed]')
+ safe=safe.replace(/\b(authorization["']?\s*[:=]\s*["']?)Basic\s+[^"\s,]+/gi,'$1[authorization removed]').replace(basicSignIn,'[authorization removed]').replace(/\bBearer\s+[^"\s,]+/gi,'[authorization removed]')
   .replace(/\b(?:sk-[\w-]{10,}|gsk_[\w-]+|hf_[\w-]+|gh[pousr]_[\w-]+|github_pat_[\w-]+|AIza[\w-]+|eyJ[\w-]+\.[\w-]+\.[\w-]+)/g,'[token removed]')
   .replace(/\b(?:password|secret|api[_ -]?key|(?:access[_ -]?|refresh[_ -]?)?token|authorization)["']?\s*[:=]\s*(?:"(?:\\.|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s,;}]+)/gi,'[credential removed]')
   .replace(/https?:\/\/hooks\.zapier\.com\/[^"'\s]+/gi,'[webhook removed]');
@@ -32,5 +32,5 @@ export function safeFailedReply(team,text,cap=replyEvidenceCap){
 }
 
 export function safeCouncilText(team,text){
- return cleanReport(redactWorkspaceCredentials(team,String(text??'')).slice(0,2600),workspaceCredentialValues(team)).slice(0,1400);
+ return cleanReport(redactWorkspaceCredentials(team,String(text??'')).slice(0,2600),workspaceCredentialValues(team),{keepProjectFiles:true}).slice(0,1400);
 }

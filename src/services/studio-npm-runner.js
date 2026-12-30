@@ -102,13 +102,17 @@ const launch=`
  child.once('close',(code)=>{if(Number.isInteger(code)){receipt('exit',code);process.exitCode=code;}else process.exitCode=1;});
 `;
 
+// The sandbox forbids looking up parent folders. Links are therefore not resolved for modules, and
+// fs.realpathSync, which checks every parent, uses the Windows version that only opens the file itself.
+const realpath="import fs from'node:fs';import{syncBuiltinESMExports as s}from'node:module';const n=fs.realpathSync.native,m=fs.realpath.native;fs.realpathSync=Object.assign((p,o)=>n(p,o),{native:n});fs.realpath=Object.assign((...a)=>m(...a),{native:m});s();";
+export const sandboxNodeOptions='--preserve-symlinks --preserve-symlinks-main --import=data:text/javascript,'+encodeURIComponent(realpath).replaceAll("'",'%27');
 export function isolatedTestLaunch(copy,args){
  const system=process.env.SystemRoot||'C:\\Windows',system32=path.join(system,'System32'),scratch=path.join(copy,'.runner');
  fs.mkdirSync(scratch);
  const env={
   SystemRoot:system,WINDIR:system,ComSpec:path.join(system32,'cmd.exe'),Path:[path.dirname(process.execPath),system32].join(path.delimiter),PATHEXT:'.COM;.EXE;.BAT;.CMD',
   USERPROFILE:copy,HOME:copy,LOCALAPPDATA:scratch,APPDATA:scratch,TEMP:scratch,TMP:scratch,
-  NODE_OPTIONS:'--preserve-symlinks --preserve-symlinks-main',
+  NODE_OPTIONS:sandboxNodeOptions,
   npm_config_cache:path.join(scratch,'npm-cache'),npm_config_userconfig:path.join(scratch,'empty-user.npmrc'),npm_config_globalconfig:path.join(scratch,'empty-global.npmrc'),
   npm_config_script_shell:path.join(system32,'cmd.exe'),npm_config_offline:'true',npm_config_ignore_scripts:'true',npm_config_update_notifier:'false'
  };

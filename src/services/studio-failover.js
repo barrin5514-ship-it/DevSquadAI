@@ -7,8 +7,8 @@ import {ApiError} from '../middleware/errors.js';
 import {transaction} from '../middleware/ai-validation.js';
 import {hashText} from './project-files.js';
 import {assertIndependentPhase} from './studio-independence.js';
-export const availabilityFailures=new Set(['provider_unavailable','provider_outage','connection_error','auth_missing','auth_expired','auth_timeout','usage_limit','rate_limit','quota_exhausted','payment_required','insufficient_balance','inactivity_timeout','timeout','repeated_timeout']);
-const recoverable=new Set(['usage_limit','rate_limit','quota_exhausted','auth_expired','auth_missing','auth_timeout','connection_error','provider_outage','timeout','inactivity_timeout','repeated_timeout','review_conflict','provider_unavailable','payment_required','insufficient_balance','pricing_unverified','balance_unverified','prepaid_limit','response_truncated','output_limit','incomplete']);
+export const availabilityFailures=new Set(['provider_unavailable','provider_outage','connection_error','auth_missing','auth_expired','auth_timeout','usage_limit','rate_limit','quota_exhausted','payment_required','insufficient_balance','inactivity_timeout','timeout','repeated_timeout','unusable_reply']);
+const recoverable=new Set(['usage_limit','rate_limit','quota_exhausted','auth_expired','auth_missing','auth_timeout','connection_error','provider_outage','timeout','inactivity_timeout','repeated_timeout','review_conflict','provider_unavailable','payment_required','insufficient_balance','pricing_unverified','balance_unverified','prepaid_limit','response_truncated','output_limit','incomplete','unusable_reply']);
 const names={'codex-personal':'Codex Personal','codex-school':'Codex School','claude-code':'Claude Code',deepseek:'DeepSeek',nemotron:'NVIDIA Nemotron'};
 
 // Extend the existing runner, without starting workers or contacting Zapier here.
@@ -43,6 +43,10 @@ export class StudioFailover {
   this.db.prepare("INSERT INTO studio_api_reservations VALUES (?,?,?,'reserved',NULL,?)").run(executionId,id,reserved,new Date().toISOString());s.event(id,'api_reserved',{executionId,reservedUSD:reserved,maxOutput:body.max_tokens,inputBound,displayOnly:true,summary:'Paid usage reservation recorded for tracking only; no budget or funding check blocks dispatch.'},'deepseek');return reserved;
  });}
  settle(executionId,usage,{rejected=false,teamSend=false}={}){if(teamSend&&rejected){this.db.prepare("UPDATE studio_api_reservations SET status='rejected',reserved_usd=0 WHERE execution_id=?").run(executionId);return;}const p=this.studio.team.paid.settings,known=[usage?.input,usage?.output].every(n=>Number.isSafeInteger(n)&&n>=0),cost=known?(usage.input*p.inputPrice+usage.output*p.outputPrice)/1e6:0;if(teamSend&&known&&Number.isFinite(cost)){this.db.prepare("UPDATE studio_api_reservations SET status='completed',usage=?,reserved_usd=? WHERE execution_id=?").run(JSON.stringify(usage),cost,executionId);return;}this.db.prepare('UPDATE studio_api_reservations SET status=?,usage=?,reserved_usd=max(reserved_usd,?) WHERE execution_id=?').run(usage?'completed':'unknown',usage?JSON.stringify(usage):null,cost,executionId);}
+ async health(job,next,repo,signal){
+  try{return next==='deepseek'?(job.state.runApproval?.mode==='team-send'?this.studio.team.paid.settings?.key?await this.prepareFunding(signal):{ok:false,code:'not_configured'}:this.paidReady(job.id)):next===nemotronId&&this.studio.workers.nemotron?await this.studio.workers.nemotron.refresh(signal):this.studio.workers.availability?await this.studio.workers.availability(next,repo.root,signal):next.startsWith('codex-')&&this.studio.workers.profileAvailable?{ok:await this.studio.workers.profileAvailable(next,repo.root)}:{ok:false,code:'availability_unknown'};}
+  catch{return {ok:false,code:'availability_unknown'};}
+ }
  async tryNext(job,agent,phase,error,attempted=new Set(),{signal=null,checkpoint=null,preflight=false}={}){
   const s=this.studio,p=this.policy(job),scope=job.state.runApproval,eligible=(recoverable.has(error?.code)&&(error?.code!=='incomplete'||error?.reason==='incomplete_response'||!!error?.diagnostics))||availabilityFailures.has(error?.code)&&scope?.availabilityFallback===true;
   const openChain=scope?.mode==='team-send'&&scope.availabilityFallback===true&&availabilityFailures.has(error?.code)&&(!scope.reviewOnly||phase==='reviewer');const decide=(allowed,reason,to=null,candidates=[])=>{const reasons={owner_stopped:'the owner stopped the run',outcome_unknown:'the previous execution outcome is unknown',termination_unverified:'the previous worker termination is unverified',task_policy_disabled:'automatic fallback is disabled for this task',bounded_run_disallows_fallback:'the approved one-call-per-role run prohibits fallback',failure_not_eligible:'this failure category is not eligible for automatic fallback',task_scope_mismatch:'the task or folder does not match its fallback permission',legacy_quota_only:'this older permission allows only a Codex quota handoff',checkpoint_changed:'the saved project checkpoint changed',state_changed:'the run or checkpoint changed during checking',authorized_available_worker:'the next worker is authorized, available and independent',no_eligible_worker:'no authorized, available and independent worker remains'};const summary='Automatic fallback '+(allowed?'allowed':'denied')+': '+reasons[reason]+'.'+(!eligible?' Failure category is unclassified or ineligible.':'')+(openChain?' Available registered workers were checked in fallback order.':job.state.runApproval?.mode==='team-send'?' This run is limited to the saved team and fallback policy.':job.state.runApproval?' This run has fixed, task-only role allowances.':'');s.event(job.id,'fallback_decision',{allowed,reason,from:agent,to,phase,requestId:job.request_id,checkpointHash:checkpoint,policyEnabled:!!p.enabled,failureEligible:eligible,failureCode:/^[a-z_]{1,64}$/.test(error?.code||'')?error.code:'unclassified',terminationVerified:error?.stopped===true&&!error?.unknownOutcome,scopedRun:!!job.state.runApproval,candidates,summary});return allowed;};
@@ -50,19 +54,45 @@ export class StudioFailover {
   if(p.legacy&&(!agent.startsWith('codex-')||error.code!=='usage_limit'))return decide(false,'legacy_quota_only');
   const repo=s.root(job.project_id),hash=checkpoint||repo.fingerprint();if(repo.fingerprint()!==hash)return decide(false,'checkpoint_changed');
   const old=job.state.fallbackAttempt,same=old?.requestId===job.request_id&&old.phase===phase&&old.checkpoint===hash;
-  const seen=new Set([...(same?old.workers:[]),...attempted,agent]),unavailable=new Set(job.state.fallbackUnavailable||[]);if(error.code!=='review_conflict')unavailable.add(agent);
-  const diagnostics=[];for(const next of (openChain?[nemotronId,...workerOrder]:fallbackOrder)){if(next===agent)continue;const skip=seen.has(next)?'already_considered':unavailable.has(next)?'previously_unavailable':!openChain&&!p.allowedWorkers.includes(next)?'outside_saved_policy':next===nemotronId&&job.state.runApproval?.mode!=='team-send'?'scope_required':null;if(skip){diagnostics.push({agent:next,code:skip});continue;}seen.add(next);attempted.add(next);
+  const seen=new Set([...(same?old.workers:[]),...attempted,agent]),unavailable=new Set(job.state.fallbackUnavailable||[]);if(!['review_conflict','unusable_reply'].includes(error.code))unavailable.add(agent);
+  // A worker that could not do this step for these files is not given it again.
+  const failed=name=>(job.state.badReplies?.[[phase,name,hash].join(':')]||0)>=2;
+  let swap=null,swapped=false;
+  const diagnostics=[];for(const next of fallbackOrder){if(next===agent)continue;
+   // Able workers change seats before a free stand-in is asked to build or test.
+   if(next===nemotronId&&openChain&&phase!=='reviewer'&&!swapped){swapped=true;swap=await this.swap(job,agent,phase,repo,unavailable,failed,signal);if(signal?.aborted||s.get(job.id).status!=='running'||repo.fingerprint()!==hash)return decide(false,'state_changed');if(swap)break;}
+   const skip=seen.has(next)?'already_considered':failed(next)?'gave_no_usable_answer':unavailable.has(next)?'previously_unavailable':!openChain&&!p.allowedWorkers.includes(next)?'outside_saved_policy':next===nemotronId&&job.state.runApproval?.mode!=='team-send'?'scope_required':null;if(skip){diagnostics.push({agent:next,code:skip});continue;}seen.add(next);attempted.add(next);
    const roles={...job.state.roles,[phase]:next};try{s.roleManager.validate(roles,job.state.authors);if(openChain)assertIndependentPhase(s,job,phase,next);}catch{diagnostics.push({agent:next,code:'review_conflict'});continue;}
-   let health;try{health=next==='deepseek'?(job.state.runApproval?.mode==='team-send'?s.team.paid.settings?.key?await this.prepareFunding(signal):{ok:false,code:'not_configured'}:this.paidReady(job.id)):next===nemotronId&&s.workers.nemotron?await s.workers.nemotron.refresh(signal):s.workers.availability?await s.workers.availability(next,repo.root,signal):next.startsWith('codex-')&&s.workers.profileAvailable?{ok:await s.workers.profileAvailable(next,repo.root)}:{ok:false,code:'availability_unknown'};}catch{health={ok:false,code:'availability_unknown'};}
+   const health=await this.health(job,next,repo,signal);
    diagnostics.push({agent:next,code:health.ok?'login_verified_quota_unverified':health.code||'unavailable'});
    if(signal?.aborted||s.get(job.id).status!=='running'||repo.fingerprint()!==hash)return decide(false,'state_changed');
    if(!health.ok){unavailable.add(next);continue;}
-   const summary=names[agent]+' unavailable ('+error.code+'). '+names[next]+' takes over '+phase+' from the saved checkpoint.';
+   const summary=(error.code==='unusable_reply'?names[agent]+' answered twice without a usable result. ':names[agent]+' unavailable ('+error.code+'). ')+names[next]+' takes over '+phase+' from the saved checkpoint.';
    if(job.state.runApproval?.mode==='team-send')s.runScope.check(s.get(job.id),job.request_id);
    s.change(job.id,'running',{roles,handoffRequestId:job.request_id,currentAgent:preflight?null:next,paidFallbackActive:job.state.paidFallbackActive||next==='deepseek',fallbackAttempt:{requestId:job.request_id,phase,checkpoint:hash,workers:[...seen]},fallbackUnavailable:[...unavailable],fallbackCheck:{reason:error.code,candidates:diagnostics}},'worker_handoff',next);
    s.event(job.id,next.startsWith('codex-')&&agent.startsWith('codex-')?'profile_switched':'provider_switched',{time:new Date().toISOString(),reason:error.code,from:agent,to:next,phase,checkpointHash:hash,preflight,summary},next);return decide(true,'authorized_available_worker',next,diagnostics);
   }
+  if(signal?.aborted||s.get(job.id).status!=='running'||repo.fingerprint()!==hash)return decide(false,'state_changed');
+  if(swap){
+   const roles={...job.state.roles,...swap},summary=names[swap[phase]]+' moves from reviewing to '+(phase==='tester'?'testing':'building')+', because no other strong worker can do that now. '+names[swap.reviewer]+' will review instead.';
+   s.runScope.check(s.get(job.id),job.request_id);
+   s.change(job.id,'running',{roles,handoffRequestId:job.request_id,currentAgent:preflight?null:swap[phase],paidFallbackActive:job.state.paidFallbackActive||Object.values(swap).includes('deepseek'),fallbackAttempt:{requestId:job.request_id,phase,checkpoint:hash,workers:[...seen]},fallbackUnavailable:[...unavailable],fallbackCheck:{reason:error.code,candidates:diagnostics}},'worker_handoff',swap[phase]);
+   s.event(job.id,'provider_switched',{time:new Date().toISOString(),reason:error.code,from:agent,to:swap[phase],reviewer:swap.reviewer,phase,checkpointHash:hash,preflight,summary},swap[phase]);return decide(true,'authorized_available_worker',swap[phase],diagnostics);
+  }
   s.change(job.id,'running',{fallbackAttempt:{requestId:job.request_id,phase,checkpoint:hash,workers:[...seen]},fallbackUnavailable:[...unavailable].filter(id=>id!==agent||availabilityFailures.has(error.code)||(job.state.fallbackUnavailable||[]).includes(id)),fallbackCheck:{reason:error.code,candidates:diagnostics}},'fallback_unavailable');
   s.event(job.id,'fallback_paused',{summary:'No authorized, available and independent fallback remains for '+phase+'. Saved work is preserved. '+diagnostics.map(x=>names[x.agent]+': '+x.code).join('; '),reason:error.code,candidates:diagnostics});return decide(false,'no_eligible_worker',null,diagnostics);
+ }
+ // The Reviewer may be the only able worker left. It can build or test if someone
+ // else, who neither built nor tested this work, can review.
+ async swap(job,agent,phase,repo,unavailable,failed,signal){
+  const s=this.studio,mover=job.state.roles.reviewer,stays=job.state.roles[phase==='tester'?'builder':'tester'],free=name=>name!==mover&&name!==stays&&!unavailable.has(name);
+  if(mover===agent||mover===nemotronId||unavailable.has(mover)||failed(mover))return null;
+  for(const reviewer of [...workerOrder,nemotronId].filter(free)){
+   const roles={...job.state.roles,[phase]:mover,reviewer};
+   try{s.roleManager.validate(roles,job.state.authors);assertIndependentPhase(s,{...job,state:{...job.state,roles,testProvenance:null}},'tester',roles.tester);assertIndependentPhase(s,{...job,state:{...job.state,roles,testProvenance:null}},'reviewer',reviewer);}catch{continue;}
+   if((await this.health(job,mover,repo,signal)).ok!==true)return null;
+   if((await this.health(job,reviewer,repo,signal)).ok===true)return {[phase]:mover,reviewer};
+  }
+  return null;
  }
 }

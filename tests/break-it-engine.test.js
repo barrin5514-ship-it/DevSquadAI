@@ -300,7 +300,9 @@ scenario('the owner decides when the Builder insists the check is wrong',async({
  assert.equal(r.locked,false);
  assert.match(r.alert,/check/);
  assert.match(r.alert,/Retry/);
- assert.equal(lab.sent.filter(x=>x.phase==='builder').length,6);
+ // The repair group looks at the disputed check once, so the Builder gets one more turn before the owner is asked.
+ assert.equal(lab.sent.filter(x=>x.phase==='builder').length,7);
+ assert.equal(lab.sent.filter(x=>x.phase==='council_synthesis').length,2);
  assert.equal(lab.sent.some(x=>x.phase==='tester'),false);
  const done=await lab.retry();
  assert.equal(done.status,'awaiting_owner',done.refused||done.alert);

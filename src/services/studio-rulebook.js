@@ -7,10 +7,10 @@ const everyone=[
  'Never write a password, key or token in any file.', // checked: workspace-inspection.js
  'Keep to the owner\'s request. Do not add features, packages or unrelated changes.',
  'Recorded test results outrank any worker\'s opinion, including yours.', // checked: a failing test blocks the Reviewer
+ 'When two instructions conflict, follow the higher one: 1. the owner\'s own words, newest first. 2. the confirmed plan. 3. the Reviewer\'s latest request. 4. an older check or an earlier repair plan. Never go back to a lower one. The owner makes the final decision.', // checked: owner acceptance; partly project-studio.js keeps the Reviewer\'s request open until it is approved
  'When you disagree with earlier work, name the exact file, test or requirement and what is wrong with it.',
  'If the owner must decide something, ask one clear question instead of guessing.',
  'Return one complete valid reply in the requested form. An incomplete reply is refused.', // checked: reply readers
- 'The owner makes the final decision.', // checked: owner acceptance
 ];
 const yours={
  builder:[
@@ -23,12 +23,14 @@ const yours={
  tester:[
   'Test the real project files through the names in the blueprint.',
   'Include one named failure check, and one named security check when private data or access is involved.', // checked: handoff checklist
+  'Test what the owner asked for, not how the current code happens to work. Never demand something the request and plan do not mention, such as a sign-in, and check that one app can pass all your tests. Correct your own older test when it contradicts the owner or the Reviewer\'s latest request.',
   'Write tests only. Report a fault in the app; do not fix it.', // checked: studio-independence.js
  ],
  reviewer:[
   'Compare the saved files and recorded test results with the owner\'s request and the blueprint.',
-  'If you ask for changes, list at least one exact problem: the file or requirement, what is wrong and what would settle it.', // checked: asked once more, then paused
-  'If changedChecks is supplied, the Builder changed those checks after they failed. Approve only if the new check still proves what the owner asked for.',
+  'If you ask for changes, list at least one exact problem: the file or requirement, what is wrong and what would settle it. Start it with "Tester:" when the app is right and only a test is missing or wrong.', // checked: asked once more, then paused
+  'If changedChecks is supplied, those checks were changed after they failed. Approve only if the new check still proves what the owner asked for.',
+  'Quote the owner\'s words or the plan line each requested change comes from. Do not reverse your own earlier request unless the owner\'s words require it.',
   'Do not ask for changes over taste. Do not approve while a required check is missing.', // checked: verificationGaps
  ],
 };

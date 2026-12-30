@@ -35,11 +35,12 @@ export function contextRequests(value){
  for(const request of value){
   if(!request||typeof request!=='object'||Object.keys(request).some(key=>!['operation','path','query','offset'].includes(key))||
    !offsetOf(request.offset??0,readLimit)||
-   !(request.operation==='read'&&typeof request.path==='string'&&request.path.length<=240&&request.query==null||
-    request.operation==='search'&&typeof request.query==='string'&&request.query.trim()&&request.query.length<=120&&request.path==null))
+   !(request.operation==='read'&&typeof request.path==='string'&&request.path.length<=240||
+    request.operation==='search'&&typeof request.query==='string'&&request.query.trim()&&request.query.length<=120))
     throw fail('The worker returned an invalid project search or file read request.');
  }
- return value;
+ // A read needs only the path and a search only the words; anything else sent along is ignored.
+ return value.map(({operation,path,query,offset})=>({operation,...(operation==='read'?{path}:{query}),offset:offset??0}));
 }
 
 export class StudioProjectContext {
@@ -52,6 +53,11 @@ export class StudioProjectContext {
    try{safeWorkspaceContent(studio,name);return true;}catch{return false;}
   });
  }
+ // Files the worker asked for before on these same files, then those that the open problems point to.
+ startWith(wanted,job){
+  const {problems,failedChecks,tests,testProvenance}=job.state,said=JSON.stringify([problems||[],failedChecks?tests:null]).replace(/\\+/g,'/');
+  return this.paths.filter(name=>wanted.includes(name)||said.includes(name)||failedChecks&&testProvenance?.files?.some(file=>file.path===name));
+ }
  text(name){
   if(!this.paths.includes(name))throw fail('File is outside the searchable project map, private, or unsupported.');
   const body=this.repo.read(name,readLimit);
@@ -61,7 +67,8 @@ export class StudioProjectContext {
   safeWorkspaceContent(this.studio,{path:name,content});
   return {content,length:body.length};
  }
- initial(roundsRemaining){
+ // first: the files this step is about. They go in before anything else.
+ initial(roundsRemaining,first=[]){
   const paths=[],files=[];
   let pathBytes=0,fileBytes=0;
   for(const name of this.paths){
@@ -70,7 +77,7 @@ export class StudioProjectContext {
    paths.push(name);
   }
   const outline=[];let outlined=0;
-  for(const name of [...this.paths].sort((a,b)=>prose(a)-prose(b)).slice(0,200)){
+  for(const name of [...this.paths].sort((a,b)=>first.includes(b)-first.includes(a)||prose(a)-prose(b)).slice(0,200)){
    let file;
    try{file={path:name,content:this.text(name).content};}catch{continue;}
    const size=bytes(file)+1;

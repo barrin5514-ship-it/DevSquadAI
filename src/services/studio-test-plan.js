@@ -11,7 +11,8 @@ export function packageConfigFailure(repo,stdout,stderr){
  if(!isPackageConfigError(output))return null;
  const match=/(Cannot read|Invalid) package config ([^\r\n]*?package\.json)(?:: ([^'\r\n]+))?/i.exec(output);
  const file=match?.[2].replace(/\\\\/g,'\\').replace(/^\\\\\?\\/,'');
- const relative=file&&path.isAbsolute(file)?path.relative(repo.root,file).split(path.sep).join('/'):null;
+ // Test output shows project files as ./name.
+ const relative=file&&path.isAbsolute(file)?path.relative(repo.root,file).split(path.sep).join('/'):/^\.[\\/]/.test(file||'')?file.slice(2).replaceAll('\\','/'):null;
  const inside=relative&&repo.list().includes(relative)?relative:null;
  const detail=match?.[3]?.trim()||(match?.[1]==='Invalid'?'Node reported an invalid package configuration.':'Node could not read the package configuration.');
  return {code:packageConfigError,path:inside,detail:detail.slice(0,180)};
