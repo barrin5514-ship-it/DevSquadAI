@@ -75,7 +75,7 @@ test('normal DeepSeek adapter distinguishes confirmed provider limit from unknow
   const id=f.s.runScope.reserve(j,'deepseek','builder',repo.root,repo.fingerprint());let calls=0;
   f.r.team.fetch=async()=>{calls++;return Response.json({error:{message:'Mock limit or outage'}},{status});};
   const execution={executionId:id,chatId:j.id,nativeLimits:j.state.runApproval,fallbackBudget:f.s.failover,usage:f.s.usage};
-  await assert.rejects(()=>f.s.workers.call('deepseek',{phase:'builder'},repo.root,new AbortController().signal,execution),e=>e.unknownOutcome===(status===503)&&(status!==429||e.code==='rate_limit'));
+  await assert.rejects(()=>f.s.workers.call('deepseek',{phase:'builder'},repo.root,new AbortController().signal,execution),e=>e.unknownOutcome===false&&e.stopped===true&&e.code===(status===429?'rate_limit':'provider_outage'));
   const row=f.r.db.prepare('SELECT status,reserved_usd FROM studio_api_reservations WHERE execution_id=?').get(id);
   assert.equal(row.status,status===429?'rejected':'unknown');assert.equal(row.reserved_usd>0,status===503);assert.equal(calls,1);
  }

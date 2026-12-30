@@ -1,6 +1,7 @@
 const removed='[private value removed]';
-// A Basic sign-in is base64: no hyphens, and it has digits, padding or mixed capitals. "Basic tune-up" is just a name.
-export const basicSignIn=/\b[Bb](?:asic|ASIC)\s+(?=[A-Za-z0-9+/=]*(?:[0-9+=]|[a-z][A-Z]))[A-Za-z0-9+/=]{8,}(?![-\w+/=])/g;
+// A Basic sign-in is base64 for "name:password", or a long key packed the same way. "Basic tune-up" or "Basic Service60" is just a name.
+const isSignIn=code=>{const text=Buffer.from(code,'base64').toString('utf8');return text.includes(':')&&!/[\0-\x1f\x7f\ufffd]/.test(text)||/^[\x21-\x7e]{12,}$/.test(text);};
+export const basicSignIn=/\bBasic\s+([a-z0-9+/]{2,}={1,2}|[a-z0-9+/]{8,})(?![-\w+/=])/gi,hideSignIn=shown=>(all,code)=>isSignIn(code)?shown:all;
 const label=String.raw`(?:[a-z][\w-]*[_-])?(?:password|passwd|(?:client[_-]?)?secret|(?:api|access|private)[_-]?key|(?:access[_-]?|refresh[_-]?|id[_-]?)?token|authorization)`;
 const credentialField=new RegExp(`^${label}$`,'i');
 const quotedSetting=new RegExp(String.raw`\b${label}["']?[ \t]*[:=][ \t]*(?:"(?:\\.|[^"\\\r\n]){8,}"|'(?:\\.|[^'\\\r\n]){8,}')`,'gi');
@@ -18,11 +19,10 @@ function variants(team){
 }
 
 function redact(text,known){
- let result=text.replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,removed)
+ let result=text.replace(basicSignIn,hideSignIn(removed)).replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,removed)
   .replace(/https?:\/\/hooks\.zapier\.com\/hooks\/catch\/[^\s"'<>]+/gi,removed)
   .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>/@]+:[^\s"'<>/@]+@/gi,removed)
   .replace(/\bAuthorization["']?[ \t]*[:=][ \t]*["']?(?:Bearer|Basic)[ \t]+[a-z0-9_+/.=-]+/gi,removed)
-  .replace(basicSignIn,removed)
   .replace(/\bBearer[ \t]+(?=[a-z0-9_+/.=-]*[0-9_+/.=-])[a-z0-9_+/.=-]{8,}/gi,removed)
   .replace(quotedSetting,removed).replace(bareSetting,removed).replace(token,removed);
  for(const value of known)result=result.replaceAll(value,removed);
@@ -30,6 +30,19 @@ function redact(text,known){
 }
 
 export const redactWorkspaceCredentials=(team,text)=>redact(text,variants(team));
+
+// Where the refused text is, for the worker that has to correct it. The value itself is never shown.
+export function credentialPlaces(team,files){
+ const known=variants(team),places=[];
+ for(const file of Array.isArray(files)?files:[]){
+  if(typeof file?.content!=='string')continue;
+  const name=redact(String(file.path||'a file'),known).slice(0,160);
+  // A sign-in code can stand on the line after the word Basic. Alone it would not be recognized.
+  const codes=[...file.content.matchAll(basicSignIn)].filter(([all,code])=>hideSignIn('')(all,code)==='').map(([,code])=>code).sort((a,b)=>b.length-a.length);
+  file.content.split(/\r?\n/).forEach((line,i)=>{const shown=codes.reduce((text,code)=>text.replaceAll(code,removed),redact(line,known));if(shown!==line&&places.length<5)places.push(name+' line '+(i+1)+': '+shown.trim().slice(0,160));});
+ }
+ return places;
+}
 
 export function containsWorkspaceCredentials(team,value){
  const known=variants(team);

@@ -58,21 +58,33 @@ export function assertIndependentPhase(studio, job, phase, agent) {
     throw new ApiError(409, 'An author or Tester cannot review the same step, including through another profile.');
 }
 
-export function independentTestFiles(repo, files, tester, executionId, prior=null) {
+// Every AI that built this work, so that a former Tester who became Builder is found too.
+export function builderFamilies(studio, job) {
+  const events=studio.detail(job.id).events;
+  const boundary=events.findLastIndex(e=>e.kind==='followup_origin'||e.kind==='retry_started'&&e.content?.mode==='new');
+  return new Set([...events.slice(boundary+1).filter(e=>['build_saved','builder_only_saved'].includes(e.kind)).map(e=>e.agent),job.state.roles.builder].map(workerFamily));
+}
+
+export function independentTestFiles(repo, files, tester, executionId, prior=null, {builders=null}={}) {
   // After a repair the same Tester may keep its own tests. They run again on
   // the new code, so they must still be exactly the files it wrote.
   const own=!!prior && workerFamily(prior.tester)===workerFamily(tester); // two logins, one AI
+  // Whoever wrote these tests first stays on record, however often they are handed on.
+  const writers=[...new Set([...(prior?.writers||[]),...(prior?.tester?[prior.tester]:[])])],builtByWriter=!!builders&&writers.some(name=>builders.has(workerFamily(name))),handedOn=own&&prior.writers?.length?{writers:prior.writers}:{};
   if (!files.length && own && prior.files?.length) {
     const saved=new Map(repo.fileHashes());
-    if (prior.files.every(f=>saved.get(f.path)===f.hash)) return {tester, executionId, files:prior.files};
+    if (prior.files.every(f=>saved.get(f.path)===f.hash) && !(handedOn.writers&&builtByWriter)) return {tester, executionId, files:prior.files, ...handedOn};
   }
   if (!files.length) throw new ApiError(409, 'The Tester supplied no independent tests. Builder-authored tests cannot satisfy this gate.');
   if (files.some(f => !/\.test\.[cm]?js$/.test(f.path)))
     throw new ApiError(409, 'The tester may add independent test files, not change the implementation');
   if (files.every(f => provesNothing(f.content))) throw new ApiError(409, 'None of the tests in '+files.map(f=>f.path).join(', ')+' can fail: they are empty, stop before the check, hide the failure or compare a value with itself. Write checks that fail when the app is wrong.');
-  const changed = repo.changes(files).filter(f => f.before !== f.after || own && prior.files.some(old=>old.path===f.path&&old.hash===f.after));
+  // A new Tester may read the tests of an earlier independent Tester, agree and hand the
+  // whole files in again. Neither of them built the work, so those tests are not the Builder's.
+  const adopted = !own && !!prior?.files?.length && !!builders && !builtByWriter && !builders.has(workerFamily(tester));
+  const changed = repo.changes(files).filter(f => f.before !== f.after || (own&&!(handedOn.writers&&builtByWriter) || adopted) && prior.files.some(old=>old.path===f.path&&old.hash===f.after));
   if (!changed.length) throw new ApiError(409, 'The Tester supplied no new or changed independent tests. Unchanged Builder tests are insufficient.');
-  return {tester, executionId, files: changed.map(f => ({path:f.path, hash:f.after}))};
+  return {tester, executionId, files: changed.map(f => ({path:f.path, hash:f.after})), ...(adopted&&changed.some(f=>f.before===f.after)?{writers}:handedOn)};
 }
 
 // Recheck the evidence at acceptance as well as during execution. A model's

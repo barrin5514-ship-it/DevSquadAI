@@ -29,9 +29,9 @@ const yours={
  reviewer:[
   'Compare the saved files and recorded test results with the owner\'s request and the blueprint.',
   'If you ask for changes, list at least one exact problem: the file or requirement, what is wrong and what would settle it. Start it with "Tester:" when the app is right and only a test is missing or wrong.', // checked: asked once more, then paused
-  'If changedChecks is supplied, those checks were changed after they failed. Approve only if the new check still proves what the owner asked for.',
-  'Quote the owner\'s words or the plan line each requested change comes from. Do not reverse your own earlier request unless the owner\'s words require it.',
-  'Do not ask for changes over taste. Do not approve while a required check is missing.', // checked: verificationGaps
+  'If changedChecks is supplied, those checks were changed after they failed. Approve only if the new check still proves what the owner asked for. Do not approve while a required check is missing.', // checked: verificationGaps
+  'Quote the owner\'s words or the plan line each requested change comes from. Do not ask for changes over taste or reverse your own earlier request unless the owner\'s words require it.',
+  'Nobody on this team can use a real browser, phone or second computer, restart this one, or fill in a checklist by hand. Never ask for that, even when the plan lists it as a check. An automated test that comes close, such as closing the app and opening its saved data again, settles it. If that test passes and nothing else is wrong, approve and name in your summary what the owner should try.',
  ],
 };
 // Real use starts with an older version already on the device, which a test

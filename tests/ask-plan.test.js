@@ -111,3 +111,11 @@ test('if the build cannot start, trying again reuses the project that was made',
  f.studio.start=real;const r=await f.build();
  assert.equal(r.status,202,r.error?.message);assert.equal(f.projects().length,1);assert.equal(f.projects()[0].id,r.data.projectId);
 });
+
+test('Dev Squad suggests a team for the job, says why, and starts nothing',async t=>{
+ const f=await fixture(t),route='/api/console/studio/plan-team',r=await f.post(route,{plan:{about:'A tip calculator page.',must:['Shows the total'],checks:[]}});
+ assert.equal(r.status,200);assert.equal(r.data.job.level,'simple');assert.equal(typeof r.data.why,'string');
+ if(r.data.roles)assert.equal(new Set(Object.values(r.data.roles)).size,3);
+ assert.equal((await f.post(route,{plan:'x'})).status,400);assert.equal((await f.post(route,{})).status,400);assert.equal((await f.post(route,{plan:{}},{})).status,403);
+ assert.equal(f.projects().length,0);assert.equal(f.worked.length,0);
+});

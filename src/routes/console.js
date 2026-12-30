@@ -109,6 +109,7 @@ export function consoleRoutes(team,service,access,ai,transport){
  r.get('/studio/chats/:id/lesson',(req,res)=>send(res,skills.lesson(req.params.id)));
  const planBuilds=new PlanBuilds(team);
  r.get('/studio/plan-team',(req,res)=>send(res,planBuilds.choices()));
+ r.post('/studio/plan-team',(req,res)=>send(res,planBuilds.suggest(req.body)));
  r.post('/studio/plan-builds',async(req,res)=>send(res,await planBuilds.start(req.body),202));
  r.post('/studio/project-connections/inspect',(req,res)=>send(res,team.projectConnections.inspect(req.body)));
  r.post('/studio/project-connections/confirm',async(req,res)=>send(res,await team.projectConnections.confirm(req.body),201));

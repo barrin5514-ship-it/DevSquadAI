@@ -9,6 +9,8 @@ import {validWorkerResponse,NemotronWorker,nemotronId,studioWorkerIds} from './n
 import {fileURLToPath} from 'node:url';
 import fs from 'node:fs';import path from 'node:path';import {randomUUID} from 'node:crypto';import {spawn,spawnSync} from 'node:child_process';
 import {ProjectFiles,hashText} from './project-files.js';import {NativeDemoBoundary,isolationArgs} from './demo-isolation.js';import {DemoCliTransport} from './demo-cli-transport.js';import {cliEnvironment} from './cli-hello.js';
+import {parseReply,looseLabels} from './reply-text.js';
+export {parseReply};
 import {councilInstruction} from './studio-repair-council.js';
 import {replyEvidence} from './studio-failure-evidence.js';
 import {safeWorkspaceContent} from './workspace-inspection.js';
@@ -17,23 +19,6 @@ const instructions='Read the JSON packet. Its phase and actualRoles are authorit
 const contextInstruction=' The project map lists available paths; files contains only a small starter excerpt. To get more information, return contextRequests (up to three) with operation search or read, query for search or path for read, and offset (null for the first page). Return files:[] and review:null for a context request. The next packet includes contextResults, with nextOffset when another page is available. For files not included in full, projectContext.outline lists their exports and routes. Before changing a file or importing from it, use its exact names from files or outline, or read it first. Never guess names or overwrite a file you have not read. No shell or native tools are authorized. Use only the supplied results; if essential context cannot be read, request it again so Dev Squad pauses instead of accepting guessed work. For a final result, set contextRequests to null.';
 // The native login broker is trusted, but model tools are off. All model file
 // access is mediated by ProjectFiles. Generated tests run separately in MXC.
-// A complete reply inside one code fence is still a complete reply.
-// A finished answer sometimes misses its last bracket or has one too many. The text itself is
-// complete, so only brackets outside of strings are put right. Everything is still checked after this.
-export function parseReply(text){
- const raw=unfenced(text);let first;try{return JSON.parse(raw);}catch(error){first=error;}
- const pairs={'{':'}','[':']'},stack=[];let fixed='',quoted=false;
- for(let i=0;i<raw.length;i++){
-  const c=raw[i];
-  if(quoted){fixed+=c;if(c==='\\')fixed+=raw[++i]??'';else if(c==='"')quoted=false;continue;}
-  if(c==='"')quoted=true;else if(pairs[c])stack.push(pairs[c]);
-  else if(c==='}'||c===']'){if(!stack.includes(c))continue;while(stack.at(-1)!==c)fixed+=stack.pop();stack.pop();}
-  fixed+=c;
- }
- if(quoted)throw first;
- try{return JSON.parse(fixed+stack.reverse().join(''));}catch{throw first;}
-}
-const unfenced=text=>/^\s*```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i.exec(text)?.[1]??text;
 export class StudioWorkers {
  constructor(team,{transport=new DemoCliTransport(),profiles=new CodexProfiles(),idleMs=180000}={}){this.team=team;this.transport=transport;this.profiles=profiles;this.idleMs=idleMs;this.nemotron=new NemotronWorker(team);}
  async preflight(job,root,signal){for(const phase of (job.state.executionMode==='builder-only'?['builder']:['builder','tester','reviewer'].slice(job.state.runApproval?.savedTestsOnly?2:['builder','tester','reviewer'].indexOf(job.state.phase)))){const agent=job.state.executionMode==='builder-only'?job.state.builderOnlyAgent:job.state.roles[phase];if(direct(agent)){if(!job.state.runApproval?.directTeam||!directWorkers(this.team).find(w=>w.id===agent)?.configured)return {agent,phase,code:'run_scope_limit',message:'A configured provider and bounded Send are required.'};continue;}if(agent==='deepseek')continue;if(agent===nemotronId){if(!job.state.runApproval?.free)return {agent,phase,code:'run_scope_limit',message:'Nemotron requires separate bounded owner approval.'};const ready=await this.nemotron.refresh(signal);if(!ready.ok)return {agent,phase,code:'provider_unavailable',message:ready.reason};continue;}if(signal.aborted)throw {ownerStop:true};const health=await this.availability(agent,root,signal);if(!health.ok)return {agent,phase,code:health.code||'auth_expired',message:'Before starting the team, the '+phase+' login ('+agent+') could not be verified. No new model request was sent. Inspect the saved fallback checks.'};}return null;}
@@ -63,10 +48,10 @@ export class StudioWorkers {
   };
   // A completed but truncated answer can still carry final billable usage.
   // Partial stream observations never release an unknown reservation.
-  const teamSend=execution.nativeLimits?.mode==='team-send';let r,rejected=false,reportedUsage=null;try{idle=workerIdle(()=>idleAbort.abort(),this.idleMs);r=await (guarded?adapter.generateBound(body,hashText(JSON.stringify(body))):adapter.generateStudio(body,hashText(JSON.stringify(body))));}catch(e){reportedUsage=e.usage||null;recordResponse(e.diagnostics);execution.usage?.record(execution.chatId,execution.executionId,settings.model,e.usage||e.observedUsage||null,e.usage?'incomplete':'unknown');if(idleAbort.signal.aborted)e.code='inactivity_timeout';if(teamSend&&!signal.aborted){rejected=[401,402,403,429].includes(e.httpStatus);if(rejected)e.code=e.httpStatus===429?'rate_limit':e.httpStatus===402?'payment_required':'auth_expired';}e.unknownOutcome=!e.usage&&!rejected;e.stopped=true;throw e;}finally{idle?.close();if(guarded)guarded.settle(execution.executionId,r?.usage||reportedUsage,{teamSend,rejected});}
+  const teamSend=execution.nativeLimits?.mode==='team-send';let r,rejected=false,reportedUsage=null;try{idle=workerIdle(()=>idleAbort.abort(),this.idleMs);r=await (guarded?adapter.generateBound(body,hashText(JSON.stringify(body))):adapter.generateStudio(body,hashText(JSON.stringify(body))));}catch(e){reportedUsage=e.usage||null;recordResponse(e.diagnostics);execution.usage?.record(execution.chatId,execution.executionId,settings.model,e.usage||e.observedUsage||null,e.usage?'incomplete':'unknown');if(idleAbort.signal.aborted)e.code='inactivity_timeout';if(teamSend&&!signal.aborted){rejected=[401,402,403,429].includes(e.httpStatus);if(rejected)e.code=e.httpStatus===429?'rate_limit':e.httpStatus===402?'payment_required':'auth_expired';}if(e.httpStatus>=500&&!signal.aborted&&!idleAbort.signal.aborted){e.code='provider_outage';e.answered=true;}if(e.neverSent&&!signal.aborted&&!idleAbort.signal.aborted){rejected=true;e.code='connection_error';}e.unknownOutcome=!e.usage&&!rejected&&!e.answered;e.textOnly=true;e.stopped=true;throw e;}finally{idle?.close();if(guarded)guarded.settle(execution.executionId,r?.usage||reportedUsage,{teamSend,rejected});}
   recordResponse(r.diagnostics,null,true);
   execution.usage?.record(execution.chatId,execution.executionId,settings.model,r.usage,'response_received');
-  let value;try{value=parseReply(r.text);}catch(error){recordResponse(r.diagnostics,'answer_json');execution.onFailure?.(replyEvidence(r.text,'answer_json',error));throw Object.assign(new SyntaxError('DeepSeek final answer is not valid JSON.'),{stopped:true,badReply:true});}
+  let value;try{value=parseReply(r.text);looseLabels(value);}catch(error){recordResponse(r.diagnostics,'answer_json');execution.onFailure?.(replyEvidence(r.text,'answer_json',error));throw Object.assign(new SyntaxError('DeepSeek final answer is not valid JSON.'),{stopped:true,badReply:true});}
   execution.onReply?.(r.text);
   return {...value,usage:r.usage,model:settings.model,httpStatus:r.diagnostics?.httpStatus};
  }

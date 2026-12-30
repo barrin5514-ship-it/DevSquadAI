@@ -1,6 +1,6 @@
 import {ApiError} from '../middleware/errors.js';
 import {isIP} from 'node:net';
-import {basicSignIn} from './studio-privacy.js';
+import {basicSignIn,hideSignIn} from './studio-privacy.js';
 
 // Send a short progress summary, never an entire worker context or source file.
 // Common credential formats and labelled secrets are removed as well as known
@@ -12,7 +12,7 @@ export function cleanReport(value,secrets=[],{keepProjectFiles=false}={}){
  let text=value.replace(/\\u([a-fA-F0-9]{4})/g,(_,hex)=>String.fromCharCode(parseInt(hex,16)));
  for(const secret of secrets.filter(s=>typeof s==='string'&&s.length>=4))for(const variant of [secret,JSON.stringify(secret).slice(1,-1),encodeURIComponent(secret),Buffer.from(secret).toString('base64')])text=text.replaceAll(variant,'[secret removed]');
  text=text.replace(/```[\s\S]*?```/g,'[code omitted]')
-  .replace(/\b(authorization["']?\s*[:=]\s*["']?)Basic\s+[^\s"',;}]+/gi,'$1[authorization removed]').replace(basicSignIn,'[authorization removed]').replace(/\bBearer\s+[A-Za-z0-9+\/_=.-]+/gi,'[authorization removed]')
+  .replace(/\b(authorization["']?\s*[:=]\s*["']?)Basic\s+[^\s"',;}]+/gi,'$1[authorization removed]').replace(basicSignIn,hideSignIn('[authorization removed]')).replace(/\bBearer\s+[A-Za-z0-9+\/_=.-]+/gi,'[authorization removed]')
   .replace(/\b(?:password|passwd|secret|(?:api[_ -]?)?key|(?:access[_ -]?|refresh[_ -]?)?token|authorization)\b["']?\s*[:=]\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)/gi,'[credential removed]')
   .replace(/\b[\w-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key)[\w-]*["']?\s*[:=]\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)/gi,'[credential removed]')
   .replace(/\b(?:sk-[A-Za-z0-9_-]{10,}|gsk_[A-Za-z0-9_-]+|hf_[A-Za-z0-9_-]+|gh[pousr]_[A-Za-z0-9_-]+|github_pat_[A-Za-z0-9_]+|AIza[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/g,'[token removed]')

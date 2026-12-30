@@ -181,10 +181,13 @@
      target.plan={...draft,written:[...draft.must,...draft.checks],said:words.slice(-8000),answers:questions.map(question=>({question,answer:''})),requestId:crypto.randomUUID(),messages:target.messages.length,note};save(target);
     }finally{running=null;}
    }
-   if(chat===target){const twins=sameName(load(),target),note=chatNote(target);$('plan-from').textContent='Written from your chat “'+target.title+'”'+(note?' ('+note.replace(/[.\s]+$/,'')+').':'.')+(twins?' You have '+(twins===1?'another chat':twins+' other chats')+' with this name, so check that this is the right one.':'');plan.show(target.plan,team,target.plan.note);draw();$('plan-title').focus();$('plan').scrollTop=0;}else draw();
+   if(chat===target){
+    // Without a pick the usual team is shown, so this can never hold up a build.
+    const {about,must,checks,answers}=target.plan;try{team.pick=(await(await request('/api/console/studio/plan-team',{method:'POST',body:JSON.stringify({plan:{about,must:[...must,...answers.map(a=>a.answer)],checks}})})).json()).data;}catch{}
+    const twins=sameName(load(),target),note=chatNote(target);$('plan-from').textContent='Written from your chat “'+target.title+'”'+(note?' ('+note.replace(/[.\s]+$/,'')+').':'.')+(twins?' You have '+(twins===1?'another chat':twins+' other chats')+' with this name, so check that this is the right one.':'');plan.show(target.plan,team,target.plan.note);draw();$('plan-title').focus();$('plan').scrollTop=0;}else draw();
   }catch(error){draw();if(error.name!=='AbortError')showError(error instanceof TypeError?'Lost the connection to Dev Squad.':error.message);}
  }
- async function buildPlan({name,folder,roles,...details}){
+ async function buildPlan({name,folder,roles,teamChosen,...details}){
   const target=chat;showError('');plan.busy(true);
   try{
    const {data}=await(await request('/api/console/studio/plan-builds',{method:'POST',body:JSON.stringify({requestId:target.plan.requestId,name,roles,plan:details,...(folder?{folder}:{})})})).json();

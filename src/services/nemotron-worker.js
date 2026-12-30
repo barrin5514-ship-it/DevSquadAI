@@ -1,4 +1,5 @@
 import {direct,directModels,teamLimit} from './direct-team.js';
+import {parseReply,looseLabels} from './reply-text.js';
 import {replyEvidence} from './studio-failure-evidence.js';
 import fs from 'node:fs';
 import {ProviderAdapter} from '../providers/adapter.js';
@@ -11,6 +12,9 @@ export const studioWorkerIds=['deepseek','codex-personal','codex-school','claude
 const schema=JSON.parse(fs.readFileSync(new URL('./studio-worker.schema.json',import.meta.url),'utf8'));
 const failure=(code,message,extra={})=>Object.assign(Error(message),{code,stopped:true,...extra});
 const zero=m=>m?.pricing&&m.pricing.prompt!==undefined&&m.pricing.completion!==undefined&&Object.values(m.pricing).every(v=>['number','string'].includes(typeof v)&&String(v).trim()!==''&&Number(v)===0);
+
+// A free model answers slowly at busy times. One minute cut off reviews of finished projects.
+export const freeTimeoutMs=150000;
 
 // The API broker sees only the already guarded packet, never a repository or
 // shell. Returned files still pass through the existing ProjectFiles checks.
@@ -38,7 +42,7 @@ export class NemotronWorker {
  }
  // This check is repeated after preflight: a quote never grants permission.
  assertAuthorized(packet,root,execution,agent=nemotronId){const s=this.team.studio,j=s.get(execution.chatId),scope=s.runScope.check(j,j.request_id),e=s.executions.get(execution.executionId),terms=direct(agent)?scope?.directTeam:scope?.free;
-  if(!scope||!terms||(direct(agent)?terms.models?.[agent]!==directModels[agent]||terms.output!==teamLimit.output:terms.model!==nemotronModel||terms.maxOutput!==2048||terms.timeoutMs!==60000)||s.runScope.authorizedRoles(j,scope)[packet.phase]!==agent||j.project_id!==packet.projectId||j.id!==packet.chatId||j.state.phase!==packet.phase||e.chat_id!==j.id||e.agent!==agent||e.phase!==packet.phase||e.status!=='starting'||e.request_id!==j.request_id||e.checkpoint_hash!==s.root(j.project_id).fingerprint()||hashText(root)!==scope.rootHash||j.status!=='running')throw failure('run_scope_limit','Nemotron requires the exact bounded task, role, folder, model and unused execution approval.');
+  if(!scope||!terms||(direct(agent)?terms.models?.[agent]!==directModels[agent]||terms.output!==teamLimit.output:terms.model!==nemotronModel||terms.maxOutput!==2048||![60000,freeTimeoutMs].includes(terms.timeoutMs))||s.runScope.authorizedRoles(j,scope)[packet.phase]!==agent||j.project_id!==packet.projectId||j.id!==packet.chatId||j.state.phase!==packet.phase||e.chat_id!==j.id||e.agent!==agent||e.phase!==packet.phase||e.status!=='starting'||e.request_id!==j.request_id||e.checkpoint_hash!==s.root(j.project_id).fingerprint()||hashText(root)!==scope.rootHash||j.status!=='running')throw failure('run_scope_limit','Nemotron requires the exact bounded task, role, folder, model and unused execution approval.');
   const repo=s.root(j.project_id);if(packet.goal!==j.state.goal||['builder','tester','reviewer'].some(role=>packet.actualRoles?.[role]!==s.runScope.authorizedRoles(j,scope)[role])||(execution.contextPacketHash?scope.projectContextRounds<1||execution.contextPacketHash!==hashText(JSON.stringify(packet)):JSON.stringify(packet.files)!==JSON.stringify(repo.snapshot(24000).files)))throw failure('run_scope_limit','Packet requirements, assignments or guarded files changed.');
   if(packet.phase==='reviewer'&&(packet.reviewBinding?.draftId!==j.id+':'+repo.fingerprint()||packet.reviewBinding?.artifactHash!==repo.fingerprint()||packet.reviewBinding?.testEvidenceHash!==hashText(JSON.stringify(j.state.tests))||packet.reviewBinding?.reviewerExecutedTests!==false))throw failure('run_scope_limit','Review packet is not bound to the current saved artifacts and evidence.');
   return scope;
@@ -54,7 +58,7 @@ export class NemotronWorker {
   if(!this.status().ok)throw failure('provider_unavailable',this.status().reason);
   if(signal.aborted)throw failure('owner_stop','Stopped before the API request.',{ownerStop:true});
   const p=this.settings(),deadline=AbortSignal.timeout(Math.max(1,Date.parse(scope.expiresAt)-Date.now()));
-  const adapter=new ProviderAdapter(p,{fetchImpl:(u,o)=>this.team.fetch(u,{...o,signal:AbortSignal.any([o.signal,signal,deadline])}),timeout:60000,tokenLimit:2048});
+  const adapter=new ProviderAdapter(p,{fetchImpl:(u,o)=>this.team.fetch(u,{...o,signal:AbortSignal.any([o.signal,signal,deadline])}),timeout:scope.free.timeoutMs,tokenLimit:2048});
   let activity=0;adapter.onResponseActivity=()=>{if(Date.now()-activity>1000){activity=Date.now();execution.onEvent?.({lastActivityAt:new Date().toISOString(),progress:'API response bytes received; waiting for validated final output.'});}};
   const body={model:nemotronModel,messages:[{role:'system',content:instructions},{role:'user',content:JSON.stringify(packet)}],stream:false,max_tokens:2048,reasoning:{enabled:false},response_format:{type:'json_schema',json_schema:{name:'studioWorker',strict:true,schema}},provider:{allow_fallbacks:false,require_parameters:true,max_price:{prompt:0,completion:0,request:0}}};
   let result,data,posted=false;
@@ -62,7 +66,7 @@ export class NemotronWorker {
    // Synchronous durable start prevents another concurrent call reusing this
    // execution. Unknown outcomes never replenish the execution's one-call slot.
    execution.usage.start(execution.chatId,execution.executionId,nemotronModel);posted=true;
-   execution.onEvent?.({status:'waiting',timeoutMs:60000,progress:'Sending one free Nemotron request. No retry or fallback.'});
+   execution.onEvent?.({status:'waiting',timeoutMs:scope.free.timeoutMs,progress:'Sending one free Nemotron request. No retry or fallback.'});
    data=await adapter.request(p.base+'/chat/completions',body);
    const mismatch=data?.model!==nemotronModel;
    if(mismatch)execution.onEvent?.({modelDiscrepancy:{expected:nemotronModel,reported:typeof data?.model==='string'&&/^[\w/.: -]{1,200}$/.test(data.model)?data.model:'Unrecognized'}});
@@ -71,7 +75,9 @@ export class NemotronWorker {
    if(typeof data.usage?.cost==='number'&&data.usage.cost!==0)throw failure('paid_response','Free endpoint reported a nonzero cost; stopped.',{usage:result.usage});
    let value;
    try{
-    value=JSON.parse(result.text);
+    value=parseReply(result.text);looseLabels(value);
+    // A long summary never costs a finished answer.
+    if(typeof value?.report==='string')value.report=value.report.slice(0,6000);
     if(!validWorkerResponse(value,packet))throw failure('invalid_response','Nemotron returned an invalid role-specific result.',{usage:result.usage});
    }catch(error){execution.onFailure?.(replyEvidence(result.text,'nemotron_final_reply',error));throw error;}
    execution.onReply?.(result.text);
@@ -81,7 +87,7 @@ export class NemotronWorker {
   }catch(e){
    if(posted)execution.usage.record(execution.chatId,execution.executionId,nemotronModel,e.usage||result?.usage||null,e.usage||result?.usage?'incomplete':'unknown',data?.usage?.cost);
    if(['model_mismatch','paid_response'].includes(e.code))recordHealth(this.team.config,p,nemotronModel,{workerAccess:{checkedAt:new Date().toISOString(),available:false,reason:e.message}});
-   e.ownerStop=signal.aborted;e.code=signal.aborted?'owner_stop':deadline.aborted?'run_scope_expired':e.httpStatus===401?'auth_expired':e.httpStatus===402?'payment_required':e.httpStatus===429?'rate_limit':e.httpStatus>=500?'provider_outage':e.code||'invalid_response';e.stopped=true;e.unknownOutcome=posted&&!e.usage&&!result?.usage&&!(e.httpStatus>=400&&e.httpStatus<500);throw e;
+   e.ownerStop=signal.aborted;e.code=signal.aborted?'owner_stop':deadline.aborted?'run_scope_expired':e.httpStatus===401?'auth_expired':e.httpStatus===402?'payment_required':e.httpStatus===429?'rate_limit':e.httpStatus>=500?'provider_outage':e.neverSent?'connection_error':e.code||'invalid_response';e.stopped=true;e.unknownOutcome=posted&&!e.neverSent&&!e.usage&&!result?.usage&&!(e.httpStatus>=400&&e.httpStatus<600);e.textOnly=true;throw e;
   }
  }
 }

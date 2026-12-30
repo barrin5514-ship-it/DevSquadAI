@@ -1,3 +1,4 @@
+import {parseReply,looseLabels} from './reply-text.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -43,7 +44,7 @@ export function completedCliReply(agent,raw,{singleFinal=false}={}){
 // The summary is only a note for people. Finished files are never thrown away
 // because it is missing, blank or in another shape.
 export function readableReport(report){
- if(typeof report==='string'&&report.trim())return report;
+ if(typeof report==='string'&&report.trim())return report.slice(0,6000);
  return report&&typeof report==='object'?JSON.stringify(report).slice(0,6000):'The worker gave no summary of this step.';
 }
 
@@ -54,10 +55,11 @@ export function parseDemoCli(agent,raw,maxOutputBytes=65536,{singleFinal=false,a
  let data;
  try{
    const fenced=/^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```$/i.exec(String(text||'').trim());
-   data=JSON.parse(fenced?fenced[1].trim():text);
+   data=allowContext?parseReply(text):JSON.parse(fenced?fenced[1].trim():text);
   // Workers are told these fields exist. An empty one asks for nothing.
   if(allowContext&&data&&typeof data==='object')for(const key of ['ownerQuestion','toolRequests'])if(data[key]===null||Array.isArray(data[key])&&!data[key].length)delete data[key];
   if(allowContext&&Array.isArray(data?.files))data.report=readableReport(data.report);
+  if(allowContext&&allowMethod)looseLabels(data);
   const keys=Object.keys(data||{}).filter(key=>!(allowContext&&['contextRequests','ownerQuestion','toolRequests'].includes(key)||allowMethod&&key==='methodEvidence')).sort().join(',');
   if(!data||!['files,report','files,report,review'].includes(keys)||typeof data.report!=='string'||!data.report.trim()||data.report.length>6000||!Array.isArray(data.files))deny('Worker result does not match the demo contract');
  }catch(error){onFailure?.(text,error,safeUsage);throw error;}

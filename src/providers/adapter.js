@@ -1,4 +1,5 @@
 import {deepseekStream,streamLimits} from './deepseek-stream.js';
+import {neverSent} from './never-sent.js';
 import { ProviderError } from './config.js';
 import { classifyProviderFailure } from './diagnostics.js';
 import {createHash} from 'node:crypto';
@@ -84,6 +85,7 @@ export class ProviderAdapter {
       try{controller.abort();}catch{}
       const failure=error instanceof ProviderError?error:new ProviderError(['body_limit','answer_limit'].includes(error?.code)?error.code:timedOut?'timeout':error instanceof SyntaxError?'invalid_response':'provider_error');
       if(diagnostic.httpStatus&&!failure.httpStatus)failure.httpStatus=diagnostic.httpStatus;
+      if(!diagnostic.httpStatus&&!timedOut&&neverSent(error))failure.neverSent=true;
       if(stream){
         const meta=stream.metadata();
         if(failure.code==='body_limit'&&meta.limitKind==='payload')failure.message='Provider stream exceeded the bounded decoded payload safety limit. No complete response was accepted.';

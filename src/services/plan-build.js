@@ -5,6 +5,7 @@ import {hasVisibleText} from '../middleware/ai-validation.js';
 import {defaultRoles} from './big-three.js';
 import {directWorkers} from './direct-team.js';
 import {safeWorkspaceContent} from './workspace-inspection.js';
+import {pickTeam,teamHistory} from './team-picker.js';
 
 const MAX_BYTES=20000; // The team reads at most 24,000 bytes of task.
 const clean=value=>typeof value==='string'?value.replace(/\s*\n\s*/g,' ').trim():'';
@@ -35,6 +36,12 @@ export class PlanBuilds{
  constructor(team){this.team=team;this.attempts=new Map();}
  // Groq, Gemini and NVIDIA only work as a set of three, which is chosen on the Build page.
  choices(){const direct=new Set(directWorkers(this.team).map(w=>w.id));return {roles:{...defaultRoles},workers:this.team.studio.roleManager.workers().filter(w=>!direct.has(w.id)).map(({id,name,configured})=>({id,name,configured:!!configured}))};}
+ // Dev Squad's suggestion for one job. Nothing starts and nothing is saved.
+ suggest(body){
+  this.team.fields(body,['plan'],['plan']);
+  if(!body.plan||typeof body.plan!=='object'||Array.isArray(body.plan))throw new ApiError(400,'Say what you want built first.');
+  return pickTeam({plan:body.plan,workers:this.choices().workers,...teamHistory(this.team.db)});
+ }
  // A second press, or a retry after a lost answer, joins the first attempt.
  start(body){
   this.team.fields(body,['requestId','name','folder','roles','plan'],['requestId','name','roles','plan']);

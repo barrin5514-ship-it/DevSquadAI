@@ -1,5 +1,5 @@
 import {safeWorkspaceContent} from './workspace-inspection.js';
-import {redactWorkspaceCredentials,workspaceCredentialValues} from './studio-privacy.js';
+import {credentialPlaces,redactWorkspaceCredentials,workspaceCredentialValues} from './studio-privacy.js';
 import {readableReport} from './demo-workers.js';
 import {verificationRequirements,builderVerification,independentVerification,verificationGaps} from './studio-verification.js';
 import {chooseDevelopmentMethod,methodInstructions,builderMethodEvidence,keepDebugBaseline,beforeFix,regressionName,debuggingEvidence} from './studio-methods.js';
@@ -12,7 +12,7 @@ import {changedChecks} from './studio-check-guard.js';
 import {readSignOut,signOut,clearEntry,describe as describeSignOut} from './sign-out.js';
 import {namedChecks} from './studio-verification.js';
 import {StudioProjectContext,contextRequests,boundedProjectPacket} from './studio-project-context.js';
-import {findingText,onlyTheirTests,onlyTesterChecks,testFileBroken,assertIndependentPhase,independentTestFiles,hasIndependentTests} from './studio-independence.js';
+import {builderFamilies,findingText,onlyTheirTests,onlyTesterChecks,testFileBroken,assertIndependentPhase,independentTestFiles,hasIndependentTests} from './studio-independence.js';
 import {safeNativeDiagnostics} from './native-diagnostics.js';
 import {StudioRepairCouncil} from './studio-repair-council.js';
 import {replyEvidence} from './studio-failure-evidence.js';
@@ -30,12 +30,16 @@ import {StudioMedia,selectedMedia} from './studio-media.js';
 import {StudioLive} from './studio-live.js';
 import {resumePlan,failureMessage,savedPackageTests,workerName} from './studio-recovery.js';
 import {createSession,saveMessage,conversationContext,instructionQueue,editInstruction} from './studio-conversations.js';
-import fs from 'node:fs';import path from 'node:path';import {randomUUID} from 'node:crypto';import {ApiError} from '../middleware/errors.js';import {transaction,hasVisibleText,shorten} from '../middleware/ai-validation.js';import {cleanReport} from './report-cleaning.js';import {cleanOutput} from './workspace-output.js';
+import {nemotronId} from './nemotron-worker.js';import fs from 'node:fs';import path from 'node:path';import {randomUUID} from 'node:crypto';import {ApiError} from '../middleware/errors.js';import {transaction,hasVisibleText,shorten} from '../middleware/ai-validation.js';import {cleanReport} from './report-cleaning.js';import {cleanOutput} from './workspace-output.js';
 import {ProjectFiles,hashText} from './project-files.js';import {StudioWorkers} from './studio-workers.js';
 const now=()=>new Date().toISOString(),roles={builder:'deepseek',tester:'codex-personal',reviewer:'claude-code'},fallbackWorkers=['codex-personal','codex-school','claude-code','deepseek'],family=id=>id.startsWith('codex')?'codex':id;
 const briefWait=20000;
 const councilPending='The repair council is checking the latest findings.';
 const repairLimit=3;
+// After this many repairs that did not help, another AI takes that job, once per Send or Retry.
+const repairTurns=2,changingWorker='The same problem came back after two repairs. Dev Squad is looking for another worker.';
+// The free helper only answers in text, so asking it once more after a lost answer is safe.
+const lostAnswers=new Set(['timeout','inactivity_timeout','connection_error','provider_outage']);
 const rateLimitWait=120000,rateLimitTries=3; // longer waits are the owner's choice
 const repeatAlert='STUCK: the same problem came back after '+repairLimit+' repairs. Work is paused and your files are saved. Choose Retry to keep trying, or change the request first.';
 export function problemKey(problems){return hashText(problems.map(s=>String(s).toLowerCase().replace(/\b\d+(?:\.\d+)?\s*(?:ms|seconds?)\b/g,'').replace(/\s+/g,' ').trim()).sort().join('\n'));}
@@ -57,12 +61,13 @@ function stillOpen(state){
 }
 // The reply itself was unusable. The same worker is told exactly why, once.
 const unusable=(message,extra={})=>Object.assign(Error(message),{stopped:true,badReply:true,...extra});
-const redoHints={builder:'Return the complete file or files for this step now, in the same reply as anything else you want to say.',tester:'Write the tests yourself now: return at least one new file ending in .test.mjs that runs the real app and checks the request. The Builder\'s own tests do not count, and a report without files does not count.',reviewer:'Return the review object now, with every identifier copied exactly from reviewBinding.'};
+const redoHints={builder:'Return the complete file or files for this step now, in the same reply as anything else you want to say.',tester:'Write the tests yourself now: return at least one new file ending in .test.mjs that runs the real app and checks the request. The Builder\'s own tests do not count, and a report without files does not count. If you agree with a test file that an earlier Tester wrote, send that whole file again.',reviewer:'Return the review object now, with every identifier copied exactly from reviewBinding.'};
 function acceptReply(studio,response){
  try{safeWorkspaceContent(studio,response);}
  catch(error){
   if(error?.status!==403)throw error;
-  throw Object.assign(Error('The reply was refused because it contains what looks like a literal password, key or token. No files from it were saved. Read such values from environment variables with no fallback value, and create test values at runtime with randomUUID().'),{code:'worker_error',stopped:true});
+  const places=credentialPlaces(studio.team,response?.files);
+  throw unusable('The reply was refused because it contains what looks like a literal password, key or token. No files from it were saved. '+(places.length?'Found here: '+places.join(' | ')+'. ':'')+'Return the complete files again without it. Read real values from environment variables with no fallback value, and create test values at runtime with randomUUID(). If it is only ordinary words, not a real password, build the text from parts or read it from the app.');
  }
 }
 
@@ -122,7 +127,7 @@ export class ProjectStudio {
   const pendingRequest='retry-pending-'+randomUUID();
   // The owner saw the Builder's reason for changing a check and pressed Retry.
   const checkChangeAllowed=mode==='resume'&&priorState.checkRefused==='owner'&&goal.trim()===priorState.goal?.trim();
-  const nextState={...priorState,...(newTeam?{roles:newTeam,pendingRoles:null}:{}),checkRefused:null,checkChangeAllowed,...(mode==='rebuild'||newBuild?{changedChecks:null,checkCorrection:null,testsReturned:0,failedChecks:false,ownerQuestion:null,openRequest:null,openWork:null}:{}),...(newBuild?{developmentMethod:method,developmentMethodGoal:goal,plan:null,methodEvidence:null,methodBaseline:null,methodRegressionName:null,builderVerification:null,builderChecks:null,verificationPlan:null,blueprint:null,blueprintBaseline:null}:{}),...(mode==='rebuild'||newBuild?{blueprintFix:null}:{}),askedAgain:null,badReplies:null,solvedProblems:null,...(plan.correction&&!enableCouncil?{problems:plan.correction.findings,corrections:(priorState.corrections||0)+1,correctionActive:true}:{}),...(priorState.mediaInput?{mediaInput:newBuild?null:{...priorState.mediaInput,instruction:body.prompt===undefined?priorState.mediaInput.instruction:prompt.trim()}}:{}),goal,phase,failure:null,alert:null,currentAgent:null,activeExecutionId:null,writeAccess:null,runApproval:null,repairTally:{},fallbackUnavailable:[],fallbackAttempt:null,fallbackCheck:null,attempt,retryOf:priorRequest,retryMode:mode,teamCheckpointHash:plan.checkpointHash,pinnedRoot:root,...(checkChangeAllowed?{problems:['The owner agrees that the failing check is wrong. Correct that check, and nothing that already works.']}:{}),...(checking||mode==='rebuild'||newBuild?{handEdits:null}:{}),...(checking?{tests:null,review:null,testProvenance:null,earlierTests:priorState.testProvenance||priorState.earlierTests||null,problems:[],corrections:0,correctionActive:false,repeat:{key:null,count:0,streaks:{}}}:{}),...((mode==='rebuild'||newBuild)?{authors:[],tests:null,review:null,testProvenance:null,earlierTests:mode==='rebuild'?priorState.testProvenance||priorState.earlierTests||null:null,problems:[],corrections:0,correctionActive:false,repeat:{key:null,count:0,streaks:{}}}:{})};
+  const nextState={...priorState,...(newTeam?{roles:newTeam,pendingRoles:null}:{}),checkRefused:null,checkChangeAllowed,...(mode==='rebuild'||newBuild?{changedChecks:null,checkCorrection:null,testsReturned:0,failedChecks:false,ownerQuestion:null,openRequest:null,openWork:null}:{}),...(newBuild?{developmentMethod:method,developmentMethodGoal:goal,plan:null,methodEvidence:null,methodBaseline:null,methodRegressionName:null,builderVerification:null,builderChecks:null,verificationPlan:null,blueprint:null,blueprintBaseline:null}:{}),...(mode==='rebuild'||newBuild?{blueprintFix:null}:{}),askedAgain:null,badReplies:null,solvedProblems:null,...(plan.correction&&!enableCouncil?{problems:plan.correction.findings,corrections:(priorState.corrections||0)+1,correctionActive:true}:{}),...(priorState.mediaInput?{mediaInput:newBuild?null:{...priorState.mediaInput,instruction:body.prompt===undefined?priorState.mediaInput.instruction:prompt.trim()}}:{}),goal,phase,failure:null,alert:null,currentAgent:null,activeExecutionId:null,writeAccess:null,runApproval:null,repairTally:{},workerChanged:false,freeAgain:null,fallbackUnavailable:[],fallbackAttempt:null,fallbackCheck:null,attempt,retryOf:priorRequest,retryMode:mode,teamCheckpointHash:plan.checkpointHash,pinnedRoot:root,...(checkChangeAllowed?{problems:['The owner agrees that the failing check is wrong. Correct that check, and nothing that already works.']}:{}),...(checking||mode==='rebuild'||newBuild?{handEdits:null}:{}),...(checking?{tests:null,review:null,testProvenance:null,earlierTests:priorState.testProvenance||priorState.earlierTests||null,problems:[],corrections:0,correctionActive:false,repeat:{key:null,count:0,streaks:{}}}:{}),...((mode==='rebuild'||newBuild)?{authors:[],tests:null,review:null,testProvenance:null,earlierTests:mode==='rebuild'?priorState.testProvenance||priorState.earlierTests||null:null,problems:[],corrections:0,correctionActive:false,repeat:{key:null,count:0,streaks:{}}}:{})};
   let proposal=null;
   try{transaction(this.db,()=>{
    const live=this.get(chatId),allowed=checking?[j.status]:newBuild?['awaiting_owner']:['paused','stopped'];if(live.version!==j.version||!allowed.includes(live.status)||this.active.has(chatId))throw new ApiError(409,'This session changed. Refresh before Retry.');
@@ -231,8 +236,18 @@ export class ProjectStudio {
  // "direct" is for findings Dev Squad worked out itself. The cause is already
  // exact, so the repair council only meets if the first fix does not work.
  continueCorrection(id,findings,phase,checkpointHash,{direct=false}={}){
+  const before=this.get(id).state.problems||[];
   this.problem(id,findings,{phase,correction:true});
   if(this.stillRepeating(id,findings)){this.pauseRepeating(id);return false;}
+  const now=this.get(id).state,came=Math.max(0,...findings.map(finding=>now.repairTally[problemKey([finding])]||0));
+  if(came>repairTurns&&!now.workerChanged&&this.mayHandOver(this.get(id))){
+   this.change(id,'paused',{currentAgent:null,workerChanged:true,nextWorker:{findings,phase,checkpointHash,direct,before},alert:changingWorker},'worker_change_wanted');
+   return false;
+  }
+  return this.correct(id,findings,phase,checkpointHash,{direct});
+ }
+ mayHandOver(j){const scope=j.state.runApproval;return scope?.mode==='team-send'&&!scope.reviewOnly&&scope.availabilityFallback===true&&Date.parse(scope.expiresAt)>Date.now()&&this.failover.policy(j).enabled;}
+ correct(id,findings,phase,checkpointHash,{direct=false}={}){
   const j=this.get(id),scope=j.state.runApproval,repeat=j.state.repeat.count>=2;
   if(scope?.council?.reviewer===j.state.roles.reviewer&&!scope.reviewOnly&&!(direct&&j.state.repeat.count<2)){
    this.change(id,'paused',{currentAgent:null,alert:councilPending},'repair_council_pending');
@@ -376,7 +391,9 @@ export class ProjectStudio {
  problem(id,problems,{phase='builder',event='correction_needed',correction=false}={}){const j=this.get(id),previous=j.state.repeat.streaks||{},keys=[...new Set(problems.map(p=>problemKey([p])))],streaks=Object.fromEntries(keys.map(key=>[key,(previous[key]||0)+1])),count=Math.max(0,...Object.values(streaks)),key=keys.find(k=>streaks[k]===count)||null,stuck=!correction&&count>=3;this.change(id,stuck?'paused':'running',{problems,solvedProblems:null,repeat:{key,count,streaks},phase,alert:stuck?'STUCK: the same problem or failing test returned three times in a row. Work is paused.':null},stuck?'stuck':event);return stuck;}
  apply(id,agent,files,expectedHash,executionId){const j=this.get(id);if(!executionId||j.state.activeExecutionId!==executionId||j.state.writeAccess?.status!=='held'||!this.active.has(id))throw Object.assign(Error('Late or stale worker write rejected; no file was changed.'),{code:'stale_worker_write',stopped:true});if(j.state.currentAgent!==agent||!['builder','tester'].includes(j.state.phase))throw Object.assign(Error('The saved worker no longer owns this write step; no file was changed.'),{code:'stale_worker_write',stopped:true});this.service.verify(j.project_id,this.root(j.project_id).root);this.projectsManager?.assertWrite(j.project_id);const repo=this.root(j.project_id);if(repo.fingerprint()!==expectedHash)throw Object.assign(Error('Project changed outside this run; no worker patch was applied'),{stopped:true});const revisions=[];let changes;
   // Nothing is written until the whole patch passes, so a refusal here is a known, correctable failure.
-  try{changes=repo.changes(files);safeWorkspaceContent(this,changes.map(c=>({path:c.path,before:c.previous,after:c.content})));}catch(error){throw Object.assign(error,{stopped:true});}
+  try{changes=repo.changes(files);safeWorkspaceContent(this,changes.map(c=>({path:c.path,before:c.previous,after:c.content})));}
+  // The worker sent files that cannot be used. That counts like any other bad answer, so another worker gets its turn.
+  catch(error){throw Object.assign(error,{stopped:true,...(error.code||!['builder','tester'].includes(j.state.phase)?{}:{badReply:true})});}
   const forget=revisionId=>this.db.prepare('DELETE FROM studio_revisions WHERE id=?').run(revisionId),saved=[];
   for(const c of changes){
    const revisionId=randomUUID();this.db.prepare('INSERT INTO studio_revisions VALUES (?,?,?,?,?,?,?,?)').run(revisionId,id,c.path,c.previous,c.content,c.before,c.after,now());
@@ -402,6 +419,30 @@ export class ProjectStudio {
    return false;
   }
  }
+ // Whoever made the last repairs. When the Tester corrected its own checks twice in a
+ // row and the app was left alone, the checks are the trouble, not the Builder.
+ repairing(id){const last=this.executions.list(id).filter(e=>e.status==='completed'&&['builder','tester'].includes(e.phase)).map(e=>e.phase).slice(-2);return last.length===2&&last.every(phase=>phase==='tester')?'tester':'builder';}
+ // Another AI takes over when the first one could not fix a problem. If nobody is
+ // free, the work goes on with the same team as before.
+ async newWorker(id,controller){
+  const j=this.get(id),want=j.state.nextWorker;
+  if(!want||j.status!=='paused'||j.state.alert!==changingWorker||controller.signal.aborted||!this.mayHandOver(j)||this.root(j.project_id).fingerprint()!==want.checkpointHash)return false;
+  const {findings,phase,checkpointHash,direct,before}=want,seat=this.repairing(id),old=j.state.roles[seat];
+  // The handover is checked against the problem list the owner's Send covered.
+  const live=this.change(id,'running',{nextWorker:null,alert:null,problems:before},'worker_change_checked');
+  const changed=await this.failover.tryNext(live,old,seat,{code:'repeated_problem',stopped:true},new Set([nemotronId,...(old.startsWith('codex-')?['codex-personal','codex-school']:[])]),{signal:controller.signal,checkpoint:checkpointHash});
+  if(controller.signal.aborted){this.change(id,'stopped',{alert:'Stopped. No further worker will run.',currentAgent:null},'stopped');return false;}
+  if(!changed){this.change(id,'running',{problems:findings},'worker_change_checked');return this.correct(id,findings,phase,checkpointHash,{direct});}
+  // The count goes on, so the new worker gets one full repair before the work stops for the owner.
+  this.change(id,'running',{repeat:{key:null,count:0,streaks:{}},problems:[...findings,seat==='tester'?'Another Tester corrected these checks twice and they still fail. Read the owner’s request, the app and the test files yourself. Write checks that are right for the request, and return the complete test files. If the app is wrong, keep the check and say what is wrong.':'Another Builder tried twice and this problem came back. Find the cause yourself in the current files instead of repeating the last fix.'],...(seat==='tester'?{checkCorrection:true}:{})},'worker_handoff_problems');
+  return seat==='tester'?this.startCorrection(id,checkpointHash,phase,undefined,{phase:'tester',repair:false}):this.startCorrection(id,checkpointHash,phase);
+ }
+ async freeAgain(id,controller){
+  const j=this.get(id),f=j.state.failure,key=f&&[f.phase,f.checkpointHash].join(':');
+  if(f?.agent!==nemotronId||!(lostAnswers.has(f.code)||j.state.writeAccess?.unknownOutcome===true)||j.status!=='paused'||j.state.freeAgain===key||controller.signal.aborted||j.state.writeAccess?.status==='held'||!this.mayHandOver(j)||this.root(j.project_id).fingerprint()!==f.checkpointHash)return false;
+  this.change(id,'running',{freeAgain:key,failure:null,alert:null,fallbackAttempt:null,fallbackUnavailable:(j.state.fallbackUnavailable||[]).filter(name=>name!==nemotronId)},'asked_again');
+  return this.startCorrection(id,f.checkpointHash,f.phase,undefined,{phase:f.phase,repair:false});
+ }
  // A worker that sent nothing usable is asked again with the exact reason. If it
  // happens twice, another able worker takes the step. Finished work is left alone.
  async redo(id,controller){
@@ -417,24 +458,25 @@ export class ProjectStudio {
   }
   // The repair group looks once before the step goes to another Builder.
   if(phase==='builder'&&tries===2){this.change(id,'paused',{badReplies},'worker_attempt_failed');return false;}
-  const live=this.change(id,'running',{badReplies,...(phase==='builder'?{}:{problems}),solvedProblems:null,alert:null},'worker_attempt_failed');
+  // The approved problem list may only change after the handover was checked against it.
+  // A second bad reply often fails in another way than the first, so the list does differ.
+  const live=this.change(id,'running',{badReplies,solvedProblems:null,alert:null},'worker_attempt_failed');
   if(await this.failover.tryNext(live,agent,phase,{code:'unusable_reply',stopped:true},new Set(),{signal:controller.signal,checkpoint:checkpointHash})){
-   // A Builder's approved problem list may only change after the handover was checked against it.
-   if(phase==='builder')this.change(id,'running',{problems,...(openWork.length?{openWork}:{})},'worker_handoff_problems');
+   this.change(id,'running',{problems,...(openWork.length?{openWork}:{})},'worker_handoff_problems');
    return this.startCorrection(id,checkpointHash,phase,undefined,{phase,repair:false});
   }
   if(controller.signal.aborted){this.change(id,'stopped',{alert:'Stopped. No further worker will run.',currentAgent:null},'stopped');return false;}
   if(phase==='builder'){this.change(id,'paused',{alert:j.state.alert,problems:j.state.problems,currentAgent:null},'worker_attempt_failed');return false;}
   const message=workerName(agent)+' was asked twice and still sent '+(phase==='tester'?'no usable tests':'no usable review')+', and no other independent worker can '+(phase==='tester'?'test':'review')+' right now. The finished work is saved. Choose another '+(phase==='tester'?'Tester':'Reviewer')+' in Team, or press Retry later.';
-  this.change(id,'paused',{failure:{...failure,badReply:null,code:'unusable_reply',message},alert:message,currentAgent:null},'error');
+  this.change(id,'paused',{problems,failure:{...failure,badReply:null,code:'unusable_reply',message},alert:message,currentAgent:null},'error');
   return false;
  }
  async drive(id,controller){
   try{
-   do { await this.driveAttempt(id,controller); } while(await this.redo(id,controller)||await this.council.afterPause(this.get(id),controller));
+   do { await this.driveAttempt(id,controller); } while(await this.freeAgain(id,controller)||await this.newWorker(id,controller)||await this.redo(id,controller)||await this.council.afterPause(this.get(id),controller));
    const ended=this.get(id);
    if(ended.status==='paused'&&ended.state.alert===councilPending)this.change(id,'paused',{alert:'The repair group could not meet, so nothing is running. Your files and the findings are saved. Press Retry to continue.'},'repair_council_blocked');
-  }catch(error){const j=this.get(id);if(['running','paused'].includes(j.status))this.change(id,'paused',{alert:'Repair council could not continue safely. Saved work is preserved.',currentAgent:null},'repair_council_blocked');}
+  }catch(error){const j=this.get(id);if(['running','paused'].includes(j.status))this.change(id,'paused',{alert:'Repair council could not continue safely. Saved work is preserved.'+(error instanceof ApiError?' Reason: '+error.message:'')+' Press Retry to continue.',currentAgent:null},'repair_council_blocked');}
   finally{if(this.get(id).state.writeAccess?.status==='released')this.dropWorkspaceClaim(id);this.active.delete(id);}
  }
  async driveAttempt(id,controller){let rateWaits=0,testOutput='',retainedReply,retainLock=false,failedPhase=null,failedAgent=null,checkpointHash=null,checkpointFiles=null,executionId=null;const attemptedProfiles=new Map();
@@ -479,7 +521,7 @@ export class ProjectStudio {
       // Busy for a few seconds: wait, and keep the team as it is.
       if(!controller.signal.aborted&&error?.code==='rate_limit'&&error.retryAt-Date.now()<=briefWait&&rateWaits<1&&await this.waitForLimit(id,phase,revisionHash,turnId,agent,error,controller.signal)){rateWaits++;continue stages;}
       if(!controller.signal.aborted&&await profileFailover(this,this.get(id),agent,phase,error,attempted,{signal:controller.signal,checkpoint:revisionHash})){
-       this.executions.record(turnId,{status:'failed',endedAt:now(),code:error.code,outcome:'terminated'});
+       this.executions.record(turnId,error.unknownOutcome?{status:'unknown',endedAt:now(),code:error.code,outcome:'unknown',remoteOutcomeUnknown:true}:{status:'failed',endedAt:now(),code:error.code,outcome:'terminated'});
        continue stages;
       }
       if(!controller.signal.aborted&&error?.code==='rate_limit'&&rateWaits<rateLimitTries&&await this.waitForLimit(id,phase,revisionHash,turnId,agent,error,controller.signal)){rateWaits++;continue stages;}
@@ -622,7 +664,7 @@ export class ProjectStudio {
       }
      }
      this.runHandoff(id,'builder','tester',checkpoint,hashText(JSON.stringify(this.get(id).state.tests)),controller,agent,writerId,executionId);continue;}
-    if(phase==='tester'){const debug=j.state.developmentMethod?.id==='debugging',named=debug?(savedTests?j.state.methodRegressionName:regressionName(response?.methodEvidence)):null;let provenance;try{provenance=savedTests||independentTestFiles(repo,response.files,agent,executionId,j.state.testProvenance||j.state.earlierTests);}catch(error){throw Object.assign(error,{stopped:true,badReply:true});}if(!savedTests&&response.files.length){const corrected=j.state.checkCorrection?changedChecks(repo,response.files).changed:[];this.apply(id,agent,response.files,revisionHash,executionId);if(j.state.checkCorrection)this.change(id,'running',{checkCorrection:null,...(corrected.length?{changedChecks:corrected}:{})},'check_corrected',agent);j=this.change(id,'running',{authors:[...new Set([...j.state.authors,agent])],testProvenance:provenance,...(debug?{methodRegressionName:named}:{})},'test_files_saved',agent);}else if(!savedTests)j=this.change(id,'running',{testProvenance:provenance},'test_files_kept',agent);checkpointFiles=repo.fileHashes();checkpointHash=hashText(JSON.stringify(checkpointFiles));const verificationPlan=savedTests?j.state.verificationPlan:response?.methodEvidence;this.event(id,'tests_started',{revisionHash:repo.fingerprint()},agent);// A hand edit can break what earlier tests cover, so every saved test runs too.
+    if(phase==='tester'){const debug=j.state.developmentMethod?.id==='debugging',named=debug?(savedTests?j.state.methodRegressionName:regressionName(response?.methodEvidence)):null;let provenance;try{provenance=savedTests||independentTestFiles(repo,response.files,agent,executionId,j.state.testProvenance||j.state.earlierTests,{builders:builderFamilies(this,j)});}catch(error){throw Object.assign(error,{stopped:true,badReply:true});}if(!savedTests&&response.files.length){const corrected=j.state.checkCorrection?changedChecks(repo,response.files).changed:[];this.apply(id,agent,response.files,revisionHash,executionId);if(j.state.checkCorrection)this.change(id,'running',{checkCorrection:null,...(corrected.length?{changedChecks:corrected}:{})},'check_corrected',agent);j=this.change(id,'running',{authors:[...new Set([...j.state.authors,agent])],testProvenance:provenance,...(debug?{methodRegressionName:named}:{})},'test_files_saved',agent);}else if(!savedTests)j=this.change(id,'running',{testProvenance:provenance},'test_files_kept',agent);checkpointFiles=repo.fileHashes();checkpointHash=hashText(JSON.stringify(checkpointFiles));const verificationPlan=savedTests?j.state.verificationPlan:response?.methodEvidence;this.event(id,'tests_started',{revisionHash:repo.fingerprint()},agent);// A hand edit can break what earlier tests cover, so every saved test runs too.
      const allTests=j.state.handEdits?repo.list().filter(f=>/\.test\.[cm]?js$/.test(f)):[],testOptions={testFiles:[...new Set([...provenance.files.map(f=>f.path),...allTests])],...(testCommand?{testCommand}:{})};
      const reproduction=j.state.methodEvidence?.reproduction;
      const baseline=debug&&named&&reproduction?.status==='planned'?beforeFix(this.db,id,j.state.methodBaseline):null;
@@ -648,6 +690,8 @@ export class ProjectStudio {
   }catch(error){
    // A finished answer in the wrong shape is a bad reply too, whoever noticed it.
    if(['invalid_response','incomplete'].includes(error?.code)&&error.stopped===true&&!error.unknownOutcome&&['builder','tester','reviewer'].includes(failedPhase))error.badReply=true;
+   // The worker's own program stopped for a reason nobody knows: ask once more, then use another worker.
+   if(error?.code==='worker_error'&&error.stopped===true&&error.diagnostics&&!error.message&&['builder','tester','reviewer'].includes(failedPhase))Object.assign(error,{badReply:true,message:'The worker program stopped before it gave an answer.'});
    const dispatchEvidence=executionId?this.executions.get(executionId).evidence:null,dispatchStarted=!!dispatchEvidence&&(dispatchEvidence.status!==undefined||dispatchEvidence.launchAcknowledged===true||Number.isSafeInteger(dispatchEvidence.pid)||!!dispatchEvidence.deepseekResponse||!!dispatchEvidence.nativeResponse),unknownTermination=error?.unknownOutcome===true||error?.stopped===false||(error?.stopped!==true&&dispatchStarted);if(executionId)this.executions.record(executionId,{status:unknownTermination?'unknown':controller.signal.aborted||error?.ownerStop?'cancelled':error?.code==='timeout'?'timed_out':'failed',endedAt:now(),outcome:unknownTermination?'unknown':'terminated',remoteOutcomeUnknown:!!error?.unknownOutcome,code:/^[a-z_]+$/.test(error?.code||'')?error.code:'worker_error'});const j=this.get(id);const stopped=controller.signal.aborted||error?.ownerStop,unknown=unknownTermination,writeEnded=executionId?await this.writeEnded(id,executionId,error):true;retainLock=!writeEnded;const code=typeof error?.code==='string'&&/^[a-z_]+$/.test(error.code)?error.code:'worker_error';const diagnostics=cleanOutput(this.team,safeNativeDiagnostics(error?.diagnostics,workspaceCredentialValues(this.team)));if(executionId&&!stopped){const saved=this.executions.get(executionId).evidence;const validation=retainedReply&&!saved.failureEvidence?.validation?replyEvidence(retainedReply,'stage_contract',error):{};this.executions.failure(executionId,{...validation,checkpointHash:checkpointHash||saved.checkpointHash,stage:failedPhase||j.state.phase,code,unknown,...(diagnostics?{diagnostics}:{}),stream:saved.deepseekResponse||saved.nativeResponse||null,spec:j.state.mediaInput?{attachmentHash:j.state.mediaInput.hash}:null,summary:cleanReport(redactWorkspaceCredentials(this.team,String(error?.message||code)).slice(0,2000),workspaceCredentialValues(this.team))});}if(writeEnded)this.releaseWrite(id,{executionId,keepClaim:true,reason:unknown?'worker_outcome_unknown_write_ended':'worker_terminated',unknownOutcome:unknown,checkpointHash:unknown?null:checkpointHash});const badReply=error?.badReply===true&&!stopped&&!unknown&&!retainLock,redone=badReply&&j.state.runApproval?.mode==='team-send'&&!j.state.runApproval.reviewOnly&&j.state.runApproval.availabilityFallback===true&&this.failover.policy(j).enabled&&(failedPhase!=='builder'||!j.state.badReplies?.[[failedPhase,failedAgent,checkpointHash].join(':')]);if(!redone&&!stopped&&!unknown&&!retainLock&&!availabilityFailures.has(code)&&!(j.state.runApproval?.council&&j.state.correctionActive)&&this.problem(id,[cleanReport(redactWorkspaceCredentials(this.team,error?.message||code),workspaceCredentialValues(this.team),{keepProjectFiles:true}).slice(0,500)],{phase:failedPhase||j.state.phase,event:'worker_attempt_failed'})){this.change(id,'paused',{currentAgent:null},'stuck_error');return;}const repeating=!redone&&!stopped&&!unknown&&!retainLock&&!availabilityFailures.has(code)&&!!j.state.runApproval?.council&&this.stillRepeating(id,[cleanReport(redactWorkspaceCredentials(this.team,error?.message||code),workspaceCredentialValues(this.team),{keepProjectFiles:true}).slice(0,500)]);const failure={agent:failedAgent,phase:failedPhase||j.state.phase,code,...(badReply?{badReply:cleanReport(redactWorkspaceCredentials(this.team,error.message||code),workspaceCredentialValues(this.team),{keepProjectFiles:true}).slice(0,500)}:{}),checkpointHash,checkpointFiles,message:failureMessage(executionId&&this.executions.get(executionId).phase==='tests'?'application-tests':failedAgent,failedPhase||j.state.phase,code),fallbackDecision:this.failover.lastDecision(id),diagnostics};if(failure.fallbackDecision?.reason==='no_eligible_worker')failure.message+=' No available independent worker could take over. Your findings and checkpoint are saved. Check Team before retrying.';if(failure.diagnostics?.stderr||failure.diagnostics?.stdout)failure.message+=' CLI: '+(failure.diagnostics.stdout||failure.diagnostics.stderr).slice(0,320);if(code.startsWith('run_scope_')||code==='project_context_limit'||code==='method_evidence_missing'||code==='save_failed')failure.message=error.message;if(code==='worker_error'&&error?.message)failure.message+=' Details: '+cleanReport(redactWorkspaceCredentials(this.team,error.message),workspaceCredentialValues(this.team)).slice(0,500);this.change(id,stopped?'stopped':'paused',{failure,...(repeating?{repeatPausedRequest:j.request_id}:{}),alert:repeating?repeatAlert:stopped?'Stopped. No further worker will run.':unknown?(writeEnded?(code==='inactivity_timeout'?'No worker output for three minutes. Work is paused. ':'')+'Worker outcome is unknown. No verified checkpoint was accepted. Write access was released after the writer was verified gone; no retry was started. Inspect the saved evidence.':(code==='inactivity_timeout'?'No worker output for three minutes. Work is paused. ':'')+'Worker outcome is unknown. Verify the previous worker has stopped before using this folder again.'):failure.message,currentAgent:null,activeExecutionId:retainLock?executionId:null,...(retainLock?{writeAccess:{...j.state.writeAccess,status:'held',executionId,unknownOutcome:unknown}}:{})},stopped?'stopped':'error');}
   finally{if(!retainLock&&this.lock(id)&&this.get(id).state.writeAccess?.status!=='released')this.releaseWrite(id,{executionId,keepClaim:true,reason:'run_finished'});}
  }

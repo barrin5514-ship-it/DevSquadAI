@@ -155,7 +155,8 @@ export class StudioRepairCouncil {
     unknown=!completed&&(error?.unknownOutcome===true||error?.stopped===false||(error?.stopped!==true&&dispatched));
    if(replyText!==undefined)s.executions.keepReply(id,replyText);
    s.executions.record(id,{status:unknown?'unknown':'failed',endedAt:now(),code,outcome:unknown?'unknown':'terminated'});
-   return {executionId:id,code,unknown};
+   // The group only reads. A lost answer is harmless unless a program here may still be running.
+   return {executionId:id,code,unknown,running:unknown&&error?.stopped!==true};
   }finally{
    const usage=reply?.usage||s.executions.get(id).evidence.failureEvidence?.usage;
    const normalized=usage&&{input:usage.input??usage.input_tokens,output:usage.output??usage.output_tokens,total:usage.total,reasoning:usage.reasoning};
@@ -239,7 +240,7 @@ export class StudioRepairCouncil {
     controller.signal.throwIfAborted();
     if(job.state.fallbackUnavailable?.includes(agent)||!await this.available(agent,repo.root,controller.signal)){absent.push({agent,reason:'Unavailable or signed out'});continue;}
     const result=await this.call(job,round,agent,'council_diagnosis',{...base,phase:'council_diagnosis'},repo,controller);
-    unknownCall||=result.unknown===true;
+    unknownCall||=result.running===true;
     // Out of usage or signed out: not asked again in this run.
     if(availabilityFailures.has(result.code)&&!result.unknown)s.change(job.id,'running',{fallbackUnavailable:[...new Set([...(s.get(job.id).state.fallbackUnavailable||[]),agent])]},'worker_unavailable');
     const v=councilEvidence(result.value);
@@ -255,7 +256,7 @@ export class StudioRepairCouncil {
    }
    if(diagnoses.length>=2&&diagnoses.some(d=>d.agent===terms.reviewer)){
     const result=await this.call(job,round,terms.reviewer,'council_synthesis',{...base,phase:'council_synthesis',diagnoses},repo,controller);
-    unknownCall||=result.unknown===true;
+    unknownCall||=result.running===true;
     replied=!!result.value;
     plan=agreedPlan(s,result.value,diagnoses);
     synthesis={agent:terms.reviewer,executionId:result.executionId,why:safeCouncilText(s.team,result.value?.why||result.code||'No compatible plan was established.'),plan};

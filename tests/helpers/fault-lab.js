@@ -10,6 +10,7 @@ import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createApp} from '../../src/app.js';
 import {loadConfig} from '../../src/config/index.js';
+import {nemotronModel} from '../../src/services/nemotron-worker.js';
 import {StudioWorkers} from '../../src/services/studio-workers.js';
 import {DemoCliTransport} from '../../src/services/demo-cli-transport.js';
 
@@ -75,7 +76,7 @@ export const councilFaults={
 };
 // How a simulated test run can end. The engine only sees these results.
 export const testFaults=['fail','failOther','failTwo','hang','cannotRun','noTests','skipped'];
-export const connectionFaults=['cutOff','dropped','stalled','serverError','rateLimited'];
+export const connectionFaults=['cutOff','dropped','stalled','serverError','rateLimited','refused','usageLimit'];
 export const reviewFaults={
  rejectOnce:r=>JSON.stringify({...r,review:{...r.review,decision:'changes_requested',findings:['Module 2 needs a clearer name.']}}),
  rejectWithoutReason:r=>JSON.stringify({...r,review:{...r.review,decision:'changes_requested',findings:[]}}),
@@ -83,7 +84,12 @@ export const reviewFaults={
  reviewMissing:r=>JSON.stringify({...r,review:null}),
 };
 
-export async function faultLab({fault=null,at='builder',step=null,times=1,maxCalls=70,waitMs=20000,crashFolder=null,first=null,script=null,task=null,retryAfter=1}={}){
+export const testerFaults={
+ emptyTests:r=>JSON.stringify({...r,files:[{path:'verification/app.test.mjs',content:"import test from 'node:test';\ntest('works',()=>{});\n"}]}),
+};
+
+export async function faultLab({fault=null,at='builder',step=null,times=1,maxCalls=70,waitMs=20000,crashFolder=null,first=null,script=null,task=null,retryAfter=1,sick={},roles=null,fallback=false,backup=false}={}){
+ // sick names a worker that has the same trouble on every call, for the whole build.
  const folder=crashFolder||fs.mkdtempSync(path.join(os.tmpdir(),'fault-lab-')),apps=[],sent=[];
  let calls=0,fired=0,healed=false,runaway=false,alive=new Set(),nextPid=700000,held=null;
  // A script lists what happens to the 1st, 2nd, 3rd... call of each kind.
@@ -101,6 +107,16 @@ export async function faultLab({fault=null,at='builder',step=null,times=1,maxCal
   const good=healthy(agent,packet,!!task);
   // An earlier failure, for faults that can only happen after one.
   if(first&&!healed&&packet.phase==='builder'){const kind=first;first=null;return {kind:'text',text:replyFaults[kind](good)};}
+  if(sick[agent]&&!healed){
+   const name=typeof sick[agent]==='function'?sick[agent](packet):sick[agent];
+   if(name){fired++;log.push(agent+' '+packet.phase+': '+name);if(connectionFaults.includes(name))return {kind:name,text:JSON.stringify(good)};
+    const make=reviewFaults[name]&&packet.phase==='reviewer'?reviewFaults[name]:testerFaults[name]&&packet.phase==='tester'?testerFaults[name]:replyFaults[name];
+    // A test may also give the exact answer itself.
+    if(!make&&typeof name==='object')return {kind:'text',text:JSON.stringify(name)};
+    if(!make)throw Error('Unknown fault '+name);
+    return {kind:'text',text:make(good)};}
+  }
+  if(Object.keys(sick).length)log.push(agent+' '+packet.phase);
   if(script){
    const kind=packet.phase.startsWith('council_')?'council':packet.phase,name=scripted(kind);log.push(packet.phase+(name?': '+name:''));
    if(!name)return {kind:'text',text:JSON.stringify(good)};
@@ -115,9 +131,24 @@ export async function faultLab({fault=null,at='builder',step=null,times=1,maxCal
   return {kind:'text',text:(typeof fault==='function'?fault:replyFaults[fault]||reviewFaults[fault])(good)};
  };
  const frame=value=>'data: '+JSON.stringify(value)+'\n\n';
+ // The free backup, with the real account check in front of it.
+ const openrouter=(url,options)=>{
+  const model={id:nemotronModel,pricing:{prompt:'0',completion:'0'},top_provider:{max_completion_tokens:4096},reasoning:{mandatory:false},supported_parameters:['max_tokens','reasoning','response_format','structured_outputs']};
+  if(url.endsWith('/models')||url.endsWith('/models/user'))return Response.json({data:[model]});
+  if(url.endsWith('/key'))return Response.json({data:{is_free_tier:true,free_model_daily_requests:{used:1,limit:1000,remaining:999}}});
+  const reply=answer('nemotron',JSON.parse(JSON.parse(options.body).messages[1].content));
+  if(reply.kind==='refused')throw Object.assign(TypeError('fetch failed'),{cause:Object.assign(Error('connect'),{code:'ECONNREFUSED'})});
+  if(['serverError','rateLimited','usageLimit'].includes(reply.kind))return Response.json({error:{message:'Simulated'}},{status:{serverError:503,rateLimited:429,usageLimit:402}[reply.kind]});
+  if(reply.kind==='dropped')return new Response('{"id":');
+  if(reply.kind==='stalled')return new Promise((_,no)=>options.signal.addEventListener('abort',()=>no(options.signal.reason||Error('aborted'))));
+  return Response.json({model:nemotronModel,choices:[{message:{content:reply.kind==='cutOff'?reply.text.slice(0,-30):reply.text},finish_reason:reply.kind==='cutOff'?'length':'stop'}],usage:{prompt_tokens:10,completion_tokens:10,total_tokens:20,cost:0}});
+ };
  const deepseek=async(url,options)=>{
+  if(backup&&url.startsWith('https://openrouter.ai/api/v1/'))return openrouter(url,options);
   if(url!=='https://api.deepseek.com/chat/completions')throw Error('No network in the fault lab');
   const packet=JSON.parse(JSON.parse(options.body).messages[1].content),reply=answer('deepseek',packet);
+  if(reply.kind==='refused')throw Object.assign(TypeError('fetch failed'),{cause:Object.assign(Error('connect'),{code:'ECONNREFUSED'})});
+  if(reply.kind==='usageLimit')return Response.json({error:{message:'Insufficient Balance'}},{status:402});
   if(reply.kind==='serverError')return Response.json({error:{message:'Simulated outage'}},{status:500});
   if(reply.kind==='rateLimited')return Response.json({error:{message:'Simulated rate limit'}},{status:429,headers:{'retry-after':String(retryAfter)}});
   const part=text=>frame({model:'deepseek-flash',choices:[{delta:{content:text},finish_reason:null}],usage:null});
@@ -139,6 +170,8 @@ export async function faultLab({fault=null,at='builder',step=null,times=1,maxCal
    child.emit('spawn');
    const reply=answer(agent,JSON.parse(text)),out=value=>child.stdout.emit('data',Buffer.from(JSON.stringify(value)+'\n'));
    if(reply.kind==='stalled'){if(reply.crash)held?.();return;}
+   if(reply.kind==='refused'){child.stderr.emit('data',Buffer.from('error sending request: connection refused'));return child.finish(1);}
+   if(reply.kind==='usageLimit'){if(agent==='claude-code')out({type:'result',subtype:'success',is_error:true,result:"You've hit your limit · resets 5pm"});else out({type:'turn.failed',error:{message:"You've hit your usage limit. Try again later."}});return child.finish(1);}
    if(['serverError','rateLimited'].includes(reply.kind)){child.stderr.emit('data',Buffer.from(reply.kind==='rateLimited'?'rate limit reached':'internal server error'));return child.finish(1);}
    if(reply.kind==='dropped'){if(agent!=='claude-code')out({type:'turn.started'});return child.finish(0);}
    const body=reply.kind==='cutOff'?reply.text.slice(0,-30):reply.text;
@@ -152,13 +185,13 @@ export async function faultLab({fault=null,at='builder',step=null,times=1,maxCal
  class LabTransport extends DemoCliTransport{run(agent,packet,cwd,options){return super.run(agent,packet,cwd,{...options,inactivityMs:300});}}
  const open=()=>{
   let real;
-  const workers={preflight:async()=>null,availability:async()=>({ok:true}),profileAvailable:async()=>false,call:(...args)=>real.call(...args),
+  const workers={preflight:async()=>null,availability:async agent=>agent!=='nemotron'||backup?{ok:true}:{ok:false,code:'not_configured'},...(backup?{nemotron:{status:()=>real.nemotron.status(),refresh:signal=>real.nemotron.refresh(signal)}}:{}),profileAvailable:async()=>false,call:(...args)=>real.call(...args),
    tests:async(_root,_signal,onEvent,options={})=>{
     const kind=options.builderSmoke?'smoke':'tests',name=scripted(kind),bad={fail:['failure check'],failOther:['security check'],failTwo:['failure check','security check']}[name]||[];if(script)log.push(kind+(name?': '+name:': pass'));
     const list=name==='noTests'?[]:names.map(n=>({...n,passed:!bad.includes(n.name)})),text=bad.map(n=>'not ok - '+n+"\n  error: expected '$10.08', actual '$10.07' in "+n).join('\n');
     if(script)onEvent?.({kind:'execution_finished',content:{command:['node','--test'],exit:bad.length?1:0,stdout:text,stderr:'',durationMs:1,exitCode:0}});
     return {executed:!['cannotRun'].includes(name),passed:!name,timedOut:name==='hang',exitCode:name?1:0,count:list.length,failed:bad.length,skipped:name==='skipped'?list.length:0,failures:bad,summary:name==='hang'?'Tests did not finish in time.':name==='cannotRun'?'The test runner could not start.':'Simulated test runner',outputHash:'simulated',backend:'simulated',names:list};}};
-  const runtime=createApp(loadConfig({DATABASE_PATH:path.join(folder,'db.sqlite'),WORKSPACE_DIR:path.join(folder,'projects'),BACKUP_DIR:path.join(folder,'backups'),DEEPSEEK_API_KEY:'simulated-not-a-key',DEEPSEEK_MODEL:'deepseek-flash',DEEPSEEK_INPUT_USD_PER_MILLION:'0.3',DEEPSEEK_OUTPUT_USD_PER_MILLION:'1.2',TEAM_FOCUS:'big_three'}),
+  const runtime=createApp(loadConfig({DATABASE_PATH:path.join(folder,'db.sqlite'),WORKSPACE_DIR:path.join(folder,'projects'),BACKUP_DIR:path.join(folder,'backups'),DEEPSEEK_API_KEY:'simulated-not-a-key',...(backup?{OPENROUTER_API_KEY:'simulated-not-a-key-either',OPENROUTER_FREE_CONFIRMED:'true'}:{}),DEEPSEEK_MODEL:'deepseek-flash',DEEPSEEK_INPUT_USD_PER_MILLION:'0.3',DEEPSEEK_OUTPUT_USD_PER_MILLION:'1.2',TEAM_FOCUS:'big_three'}),
    {fetchImpl:deepseek,messengerAutoPoll:false,studioOptions:{workers,executionOptions:{inspect}}});
   const home=path.join(folder,'profile');fs.mkdirSync(home,{recursive:true});
   real=new StudioWorkers(runtime.team,{idleMs:300,profiles:{selection:()=>({label:'personal',home}),configured:()=>true,check:async()=>({ok:true})},
@@ -166,6 +199,7 @@ export async function faultLab({fault=null,at='builder',step=null,times=1,maxCal
   apps.push(runtime);return runtime.team.studio;
  };
  const needsCrash=fault==='crash'&&!crashFolder;
+ const runtime=()=>apps.at(-1);
  let studio=needsCrash?null:open(),chatId;
  const settle=async()=>{
   const until=Date.now()+waitMs;
@@ -185,16 +219,17 @@ export async function faultLab({fault=null,at='builder',step=null,times=1,maxCal
   async run(){
    if(needsCrash){chatId=await crashOnce({folder,at,step,waitMs});fired=1;studio=open();return look(await settle());}
    const project=studio.project({name:'SIMULATED fault lab'}),chat=studio.create(project.id,'',true);chatId=chat.id;
+   if(roles)runtime().db.prepare("UPDATE studio_chats SET state=json_set(state,'$.roles',json(?)) WHERE id=?").run(JSON.stringify(roles),chatId);
    const p=studio.runScope.sendProposal(chatId),requestId=randomUUID();
    const crashed=new Promise(resolve=>{held=resolve;});
-   studio.start(project.id,{chatId,requestId,expectedVersion:p.version,proposalHash:p.hash,repairCouncil:true,message:{text:task||goal,submissionId:requestId}});
+   studio.start(project.id,{chatId,requestId,expectedVersion:p.version,proposalHash:p.hash,repairCouncil:true,...(fallback&&p.availabilityFallback?{availabilityFallback:true}:{}),message:{text:task||goal,submissionId:requestId}});
    if(crashFolder){await crashed;process.stdout.write('HELD '+chatId+'\n');await new Promise(()=>setInterval(()=>{},1000));}
    return look(await settle());
   },
   // The owner presses Retry after the AIs behave again.
   async retry(){
    healed=true;const j=studio.get(chatId);
-   try{studio.retry(chatId,{requestId:randomUUID(),expectedVersion:j.version,mode:'resume',repairCouncil:true});}
+   try{studio.retry(chatId,{requestId:randomUUID(),expectedVersion:j.version,mode:'resume',...(fallback?{availabilityFallback:true}:{repairCouncil:true})});}
    catch(error){return {...look(true),refused:error.message};}
    return look(await settle());
   },
