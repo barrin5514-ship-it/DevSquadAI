@@ -20,7 +20,7 @@ function fixture(t,worker){
  const repo=studio.root(project.id);
  for(let i=0;i<6;i++)fs.writeFileSync(repo.resolve('a-guide-'+i+'.txt'),'Documentation. '.repeat(320));
  fs.mkdirSync(repo.resolve('src'));
- for(let i=0;i<12;i++)fs.writeFileSync(repo.resolve('src/a-part-'+i+'.mjs'),'// filler code '.repeat(320));
+ for(let i=0;i<26;i++)fs.writeFileSync(repo.resolve('src/a-part-'+i+'.mjs'),'// filler code '.repeat(320));
  fs.writeFileSync(repo.resolve(target),rule);
  return {studio,project,repo,folder,runtime};
 }
@@ -87,7 +87,7 @@ test('scoped reads refuse late Windows junctions, hard links, private paths and 
  assert.equal(broker.respond([{operation:'read',path:target}])[0].content,rule);
 });
 
-test('a third read request pauses the current role without another provider call or patch',async t=>{
+test('a read request after the last allowed turn pauses the current role without another provider call or patch',async t=>{
  let calls=0;
  const {studio,project}=fixture(t,{async call(){calls++;return {report:'Still need this file.',files:[],review:null,contextRequests:[{operation:'read',path:'absent.mjs'}]};}});
  const chat=studio.create(project.id,'Read a missing project file.');
@@ -95,7 +95,7 @@ test('a third read request pauses the current role without another provider call
  const job=studio.start(project.id,{chatId:chat.id,requestId:'context-limit',proposalHash:proposal.hash,expectedVersion:proposal.version});
  await studio.drive(job.id,studio.active.get(job.id));
  const done=studio.detail(job.id);
- assert.equal(calls,3);
+ assert.equal(calls,4);
  assert.equal(done.status,'paused');
  assert.equal(done.state.failure.code,'project_context_limit');
  assert.equal(done.revisions.length,0);
@@ -235,4 +235,27 @@ test('the outline also describes files that use module.exports',t=>{
  fs.writeFileSync(repo.resolve('src/z-old.js'),"function isSignedIn(){}\nmodule.exports = {\n  isSignedIn,\n  signIn: isSignedIn,\n};\nexports.extra = 1;\n"+'// pad\n'.repeat(9000));
  const entry=new StudioProjectContext(studio,repo,repo.fileHashes()).initial(2).projectContext.outline.find(item=>item.path==='src/z-old.js');
  assert.deepEqual(entry.exports,['isSignedIn','signIn','extra']);
+});
+// The real library build: Codex took over a job and could read a 9 KB file only 5 KB at a time, in two turns.
+test('three ordinary files are read whole in one turn, and long ones get the room that short ones leave',t=>{
+ const {studio,project}=fixture(t,{async call(){return null;}}),repo=studio.root(project.id),line='// one ordinary line of a test file\n';
+ for(const [name,size] of [['a.mjs',9000],['b.mjs',9000],['c.mjs',9000],['s.mjs',400],['l.mjs',24000]])fs.writeFileSync(path.join(repo.root,name),line.repeat(Math.ceil(size/line.length)));
+ const context=new StudioProjectContext(studio,repo,repo.fileHashes()),read=(...names)=>context.respond(names.map(name=>({operation:'read',path:name})));
+ for(const got of read('a.mjs','b.mjs','c.mjs')){assert.equal(got.error,undefined);assert.equal(got.nextOffset,null,got.path+' is whole');}
+ const mixed=read('s.mjs','l.mjs');assert.equal(mixed[0].nextOffset,null);assert.ok(mixed[1].content.length>20000,String(mixed[1].content.length));
+ assert.ok(Buffer.byteLength(JSON.stringify(mixed))<=30100);
+});
+// The real library build: 98 KB of code. Reading more pushed out files the worker had already been shown, so it asked for ever.
+test('files a worker was already shown stay in the packet after every allowed read',async t=>{
+ const seen=[],{studio,project}=fixture(t,{async call(agent,packet){
+  if(packet.phase!=='builder')return null;
+  seen.push(packet.files.map(file=>file.path));
+  return {report:'Reading.',files:[],review:null,contextRequests:['t1.mjs','t2.mjs','t3.mjs'].map(path=>({operation:'read',path}))};
+ }}),root=studio.root(project.id).root,line='// one ordinary line of code in this file\n';
+ for(let i=0;i<10;i++)fs.writeFileSync(path.join(root,'src-'+i+'.mjs'),line.repeat(220));
+ for(let i=1;i<4;i++)fs.writeFileSync(path.join(root,'t'+i+'.mjs'),line.repeat(260));
+ const chat=studio.create(project.id,'Change the project.'),proposal=studio.runScope.sendProposal(chat.id),job=studio.start(project.id,{chatId:chat.id,requestId:'keeps-files',proposalHash:proposal.hash,expectedVersion:proposal.version});
+ await studio.drive(job.id,studio.active.get(job.id));
+ assert.ok(seen.length>=4,String(seen.length));assert.ok(seen[0].length>=10,'a project of about 100 KB arrives nearly whole: '+seen[0].length);
+ for(const turn of seen)assert.deepEqual(turn,seen[0]);
 });

@@ -9,6 +9,7 @@ import {hashText} from './project-files.js';
 export const nemotronId='nemotron';
 export const nemotronModel='nvidia/nemotron-3.5-super-vl:free';
 export const studioWorkerIds=['deepseek','codex-personal','codex-school','claude-code',nemotronId,...Object.keys(directModels).filter(direct)];
+export const decideNow='Your last reply gave no decision, so it was refused. You are the Reviewer: decide now, from the files and recorded test results in this packet. Put it in "review", never null: copy draftId, artifactHash and testEvidenceHash from reviewBinding, set reviewerExecutedTests to false, decision to "approved" or "changes_requested", and give a summary and findings. Do not ask what to review: it is the finished project in this packet.';
 const schema=JSON.parse(fs.readFileSync(new URL('./studio-worker.schema.json',import.meta.url),'utf8'));
 const failure=(code,message,extra={})=>Object.assign(Error(message),{code,stopped:true,...extra});
 const zero=m=>m?.pricing&&m.pricing.prompt!==undefined&&m.pricing.completion!==undefined&&Object.values(m.pricing).every(v=>['number','string'].includes(typeof v)&&String(v).trim()!==''&&Number(v)===0);
@@ -60,7 +61,7 @@ export class NemotronWorker {
   const p=this.settings(),deadline=AbortSignal.timeout(Math.max(1,Date.parse(scope.expiresAt)-Date.now()));
   const adapter=new ProviderAdapter(p,{fetchImpl:(u,o)=>this.team.fetch(u,{...o,signal:AbortSignal.any([o.signal,signal,deadline])}),timeout:scope.free.timeoutMs,tokenLimit:2048});
   let activity=0;adapter.onResponseActivity=()=>{if(Date.now()-activity>1000){activity=Date.now();execution.onEvent?.({lastActivityAt:new Date().toISOString(),progress:'API response bytes received; waiting for validated final output.'});}};
-  const body={model:nemotronModel,messages:[{role:'system',content:instructions},{role:'user',content:JSON.stringify(packet)}],stream:false,max_tokens:2048,reasoning:{enabled:false},response_format:{type:'json_schema',json_schema:{name:'studioWorker',strict:true,schema}},provider:{allow_fallbacks:false,require_parameters:true,max_price:{prompt:0,completion:0,request:0}}};
+  const body={model:nemotronModel,messages:[{role:'system',content:instructions},{role:'user',content:JSON.stringify(packet)}],stream:false,max_tokens:2048,reasoning:{enabled:false},response_format:{type:'json_schema',json_schema:{name:'studioWorker',strict:true,schema:replySchema(packet)}},provider:{allow_fallbacks:false,require_parameters:true,max_price:{prompt:0,completion:0,request:0}}};
   let result,data,posted=false;
   try{
    // Synchronous durable start prevents another concurrent call reusing this
@@ -92,6 +93,14 @@ export class NemotronWorker {
  }
 }
 
+// A Reviewer asked again after a reply without a decision can only answer with one.
+export function replySchema(packet){
+ if(packet.phase!=='reviewer'||!packet.reviewBinding||!packet.problems?.includes(decideNow))return schema;
+ const s=structuredClone(schema),review=(s.properties.review.anyOf||[s.properties.review]).find(x=>x.properties);
+ review.type='object';
+ for(const key of ['draftId','artifactHash','testEvidenceHash'])review.properties[key]={type:'string',enum:[packet.reviewBinding[key]]};
+ s.properties.review=review;s.properties.contextRequests={type:'null'};return s;
+}
 export function validWorkerResponse(v,packet){
  if(!v||Object.keys(v).filter(k=>!['contextRequests','methodEvidence','ownerQuestion','toolRequests'].includes(k)).sort().join(',')!=='files,report,review'||typeof v.report!=='string'||!v.report.trim()||v.report.length>6000||!Array.isArray(v.files)||v.files.length>40||!v.files.every(f=>f&&Object.keys(f).sort().join(',')==='content,path'&&typeof f.path==='string'&&typeof f.content==='string'))return false;
  if(v.contextRequests!=null&&!Array.isArray(v.contextRequests))return false;

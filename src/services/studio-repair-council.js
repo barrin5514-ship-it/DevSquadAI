@@ -53,6 +53,17 @@ function agreedPlan(studio,value,diagnoses){
  return {supports:[...supporters],causeKey:label.causeKey,fixKey:label.fixKey,...(value.checkIsWrong===true?{checkIsWrong:true}:{}),plan:safeCouncilText(studio.team,value.plan),why:safeCouncilText(studio.team,value.why)};
 }
 
+// Two different workers that name the same cause and the same fix agree, when the
+// Reviewer sent no usable vote and so could not write that down.
+function matchingPlan(diagnoses){
+ for(const d of diagnoses){
+  const same=diagnoses.filter(o=>o.causeKey===d.causeKey&&o.fixKey===d.fixKey);
+  if(new Set(same.map(o=>family(o.agent))).size<2)continue;
+  return {supports:same.map(o=>o.executionId),causeKey:d.causeKey,fixKey:d.fixKey,...(same.every(o=>o.checkIsWrong)?{checkIsWrong:true}:{}),plan:d.fix,why:'These workers named the same cause and the same fix.'};
+ }
+ return null;
+}
+
 // Someone has to decide when the group does not agree: the Reviewer, or else the
 // Tester. The worker whose own step failed never judges that step.
 function decision(job,diagnoses,phase){
@@ -262,6 +273,7 @@ export class StudioRepairCouncil {
     synthesis={agent:terms.reviewer,executionId:result.executionId,why:safeCouncilText(s.team,result.value?.why||result.code||'No compatible plan was established.'),plan};
     s.executions.record(result.executionId,{synthesis});
    }
+   if(!plan&&(pack.tests||pack.review)&&!diagnoses.some(d=>d.agent===terms.reviewer)&&(plan=matchingPlan(diagnoses)))synthesis={agent:'system',executionId:null,why:plan.why,plan};
    s.current(job.id,controller);
    if(plan&&!adviceOnly&&!unknownCall&&repo.fingerprint()===checkpointHash){
     s.runScope.check(s.get(job.id),job.request_id,{diagnosticCheckpoint:checkpointHash});
@@ -281,7 +293,8 @@ export class StudioRepairCouncil {
    // The group advises; it does not decide whether the build may go on. The
    // failure itself is recorded, so normal correction continues. The repeat
    // brake still stops a problem that keeps coming back.
-   const unagreed=this.db.prepare("SELECT COUNT(*) n FROM studio_events WHERE chat_id=? AND kind='repair_council_result' AND json_extract(content,'$.runId')=? AND json_extract(content,'$.outcome')='findings_only'").get(job.id,round.runId).n>=unagreedLimit;
+   // Only rounds since the owner's last Retry count, so a Retry always gets fresh chances.
+   const unagreed=this.db.prepare("SELECT COUNT(*) n FROM studio_events WHERE chat_id=? AND kind='repair_council_result' AND json_extract(content,'$.runId')=? AND json_extract(content,'$.outcome')='findings_only' AND id>(SELECT COALESCE(MAX(id),0) FROM studio_events WHERE chat_id=? AND kind='retry_started')").get(job.id,round.runId,job.id).n>=unagreedLimit;
    if(!plan&&!unagreed&&!adviceOnly&&!unknownCall&&!fallback&&repo.fingerprint()===checkpointHash){
     let phase=job.state.failure&&phases.includes(job.state.failure.phase)&&!pack.tests&&!pack.review?job.state.failure.phase:'builder';
     const decided=decision(job,diagnoses,phase),toTester=phase==='builder'&&theirCheck&&decided?.checkIsWrong===true;if(toTester)phase='tester';

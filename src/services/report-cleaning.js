@@ -2,6 +2,11 @@ import {ApiError} from '../middleware/errors.js';
 import {isIP} from 'node:net';
 import {basicSignIn,hideSignIn} from './studio-privacy.js';
 
+// The words Dev Squad writes where it hid something. They must never end up in an app.
+export const blanks=text=>[...new Set(String(text).match(/\[(?:(?:local )?path|(?:private )?link|URL|secret|credential|token|authorization|address|(?:configuration )?file|private (?:value|setting|webhook)) removed\]|\[code omitted\]/g)||[])];
+// Quoted, and up to two steps up, is how code names the project's own files, such as '../data/shop.sqlite'.
+const ownPath=path=>/^(?:\.\.[\\/]){1,2}(?!\.\.)/.test(path)&&!/(?:^|[\\/])(?:users|home|root|mnt|tmp|var|etc|opt|appdata|documents|desktop|downloads|onedrive)(?:[\\/]|$)/i.test(path);
+
 // Send a short progress summary, never an entire worker context or source file.
 // Common credential formats and labelled secrets are removed as well as known
 // local keys. Unknown, unlabelled secrets still require owner care before sharing.
@@ -21,7 +26,7 @@ export function cleanReport(value,secrets=[],{keepProjectFiles=false}={}){
   .replace(/\\\\[^\r\n"'<>;,]+/g,'[path removed]')
   ;
  text=(keepProjectFiles
-  ?text.replace(/(?:\.\.[\\/]|~[\\/]|\/(?:Users|home|root|mnt|tmp|var|etc|opt)\/)[^\s"'<>;,)]*/gi,'[path removed]')
+  ?text.replace(/(?:\.\.[\\/]|~[\\/]|\/(?:Users|home|root|mnt|tmp|var|etc|opt)\/)[^\s"'<>;,)]*/gi,(path,at,all)=>/["'`]/.test(all[at-1]||'')&&ownPath(path)?path:'[path removed]')
   :text.replace(/(?:^|[\s("'=])(?:\.{0,2}\/|~\/|\/)[^\s"'<>;,)]*/g,' [path removed]')
    .replace(/\b[\w.-]+(?:[\\/][\w .-]+)+/g,'[path removed]')
    .replace(/\b[\w.-]+\.(?:js|mjs|cjs|ts|tsx|jsx|json|sqlite|db|py|sh|ps1|env|txt|md)\b/gi,'[file removed]'))

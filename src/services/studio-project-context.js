@@ -1,10 +1,11 @@
 import {createHash} from 'node:crypto';
 import {safeWorkspaceContent} from './workspace-inspection.js';
 
-export const projectContextRounds=2;
+export const projectContextRounds=3;
 // Packets reach every worker by stdin or request body, so no command-line limit applies.
-export const packetBytes=128000;
-const mapBytes=6400, initialBytes=48000, resultBytes=20000, outlineBytes=6000;
+// Room for the starter files, every allowed read and the test evidence together: reading more must not push out what was shown.
+export const packetBytes=240000;
+const mapBytes=6400, initialBytes=96000, resultBytes=30000, outlineBytes=6000;
 const readLimit=128*1024, searchBytes=512*1024, searchFiles=80;
 const supported=name=>/\.(?:[cm]?js|jsx|tsx?|json|md|txt|html|css|scss|py|go|rs|ya?ml|toml|xml|sql|vue|svelte)$/i.test(name)||/(?:^|\/)(?:readme|license|dockerfile|makefile)$/i.test(name);
 const privatePath=name=>/^references(?:\/|$)|(?:^|\/)AGENTS(?:\.override)?\.md$/i.test(name);
@@ -118,8 +119,10 @@ export class StudioProjectContext {
   return {path:name,content:content.slice(start,end),nextOffset:end<content.length?end:null};
  }
  respond(requests){
-  const allowance=Math.floor(resultBytes/requests.length);
-  return requests.map(request=>{
+  // Room a short file does not need goes to the longer ones after it.
+  let left=resultBytes;
+  const answer=(request,waiting)=>{
+   const allowance=Math.floor(left/waiting);
    try{
     const value=request.operation==='search'?this.search(request.query.trim(),request.offset??0):this.read(request.path,request.offset??0,allowance-420);
     return bytes(value)<=allowance?value:{error:'The search result exceeds its response budget. Try a narrower query.'};
@@ -127,6 +130,7 @@ export class StudioProjectContext {
     const reason=error.status===413?'File exceeds the 128 KiB safe read limit.':error.code==='project_context_limit'?error.message:'File could not be read safely as project text.';
     return {error:reason};
    }
-  });
+  };
+  return requests.map((request,i)=>{const value=answer(request,requests.length-i);left-=bytes(value);return value;});
  }
 }

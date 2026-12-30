@@ -2,7 +2,7 @@ import {test} from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {randomUUID} from 'node:crypto';
 import {createApp} from '../src/app.js';import {loadConfig} from '../src/config/index.js';
 import {hashText} from '../src/services/project-files.js';
-import {nemotronId,nemotronModel,validWorkerResponse} from '../src/services/nemotron-worker.js';
+import {nemotronId,nemotronModel,validWorkerResponse,replySchema,decideNow} from '../src/services/nemotron-worker.js';
 import {recordHealth} from '../src/services/provider-health.js';
 const item={id:nemotronModel,pricing:{prompt:'0',completion:'0'},top_provider:{max_completion_tokens:131072},reasoning:{mandatory:false},supported_parameters:['max_tokens','reasoning','response_format','structured_outputs']};
 function fixture(t,phase='builder',{large=false}={}){
@@ -42,3 +42,12 @@ test('Stop after HTTP 200 headers still preserves an unknown remote outcome',asy
 test('an old catalog lease is refreshed before dispatch and retirement cannot use old access',async t=>{const f=fixture(t),p=f.prepare();await f.s.workers.nemotron.refresh();const settings=f.s.workers.nemotron.settings();recordHealth(f.r.team.config,settings,nemotronModel,{workerAccess:{checkedAt:'2000-01-01',available:true}});f.changes.retired=true;await assert.rejects(()=>f.call(p),e=>e.code==='provider_unavailable');assert.equal(f.posts.length,0);});
 test('a reported nonzero charge fails closed and remains visible in usage evidence',async t=>{const f=fixture(t),p=f.prepare();await f.s.workers.nemotron.refresh();f.changes.cost=0.1;await assert.rejects(()=>f.call(p),e=>e.code==='paid_response');assert.equal(f.posts.length,1);const event=f.s.detail(f.j.id).events.find(e=>e.kind==='api_usage');assert.equal(event.content.providerReportedCostUSD,0.1);assert.equal(f.s.workers.nemotron.status().ok,false);});
 test('Nemotron is a dynamic trial choice, never a permanent assignment or automatic fallback',t=>{const f=fixture(t),before=f.s.roleManager.get(f.p.id),chosen=f.s.roleManager.update(f.p.id,{version:before.version,roles:{builder:'nemotron',tester:'codex-personal',reviewer:'claude-code'}}),rotated=f.s.roleManager.update(f.p.id,{version:chosen.version,rotate:true});assert.equal(rotated.roles.tester,'nemotron');const worker=rotated.workers.find(w=>w.id==='nemotron');assert.equal(worker.scopeRequired,true);assert.equal(worker.automaticFallback,false);assert.equal(worker.roleCapabilities.reviewer,'PARTIALLY VERIFIED');assert.throws(()=>f.s.roleManager.validate({builder:'nemotron',tester:'codex-personal',reviewer:'codex-school'}),/independent/);assert.equal(f.posts.length,0);});
+// The real bike shop: the free Reviewer wrote that everything passed, but left its decision empty twice.
+test('a Reviewer asked again can only answer with a decision, bound to this work',()=>{
+ const binding={draftId:'a',artifactHash:'b',testEvidenceHash:'c'},first=replySchema({phase:'reviewer',reviewBinding:binding}),again=replySchema({phase:'reviewer',reviewBinding:binding,problems:['Refused.',decideNow]});
+ assert.notDeepEqual(first,again);assert.equal(again.properties.review.type,'object');
+ for(const key of Object.keys(binding))assert.deepEqual(again.properties.review.properties[key],{type:'string',enum:[binding[key]]});
+ for(const key of ['decision','summary','findings','reviewerExecutedTests'])assert.ok(again.properties.review.required.includes(key));
+ assert.deepEqual(replySchema({phase:'reviewer',reviewBinding:binding}),first,'the usual form is left as it was');
+ assert.deepEqual(replySchema({phase:'builder',problems:[decideNow]}),first);
+});

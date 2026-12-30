@@ -30,7 +30,7 @@ import {StudioMedia,selectedMedia} from './studio-media.js';
 import {StudioLive} from './studio-live.js';
 import {resumePlan,failureMessage,savedPackageTests,workerName} from './studio-recovery.js';
 import {createSession,saveMessage,conversationContext,instructionQueue,editInstruction} from './studio-conversations.js';
-import {nemotronId} from './nemotron-worker.js';import fs from 'node:fs';import path from 'node:path';import {randomUUID} from 'node:crypto';import {ApiError} from '../middleware/errors.js';import {transaction,hasVisibleText,shorten} from '../middleware/ai-validation.js';import {cleanReport} from './report-cleaning.js';import {cleanOutput} from './workspace-output.js';
+import {nemotronId,decideNow} from './nemotron-worker.js';import fs from 'node:fs';import path from 'node:path';import {randomUUID} from 'node:crypto';import {ApiError} from '../middleware/errors.js';import {transaction,hasVisibleText,shorten} from '../middleware/ai-validation.js';import {cleanReport,blanks} from './report-cleaning.js';import {cleanOutput} from './workspace-output.js';
 import {ProjectFiles,hashText} from './project-files.js';import {StudioWorkers} from './studio-workers.js';
 const now=()=>new Date().toISOString(),roles={builder:'deepseek',tester:'codex-personal',reviewer:'claude-code'},fallbackWorkers=['codex-personal','codex-school','claude-code','deepseek'],family=id=>id.startsWith('codex')?'codex':id;
 const briefWait=20000;
@@ -61,7 +61,7 @@ function stillOpen(state){
 }
 // The reply itself was unusable. The same worker is told exactly why, once.
 const unusable=(message,extra={})=>Object.assign(Error(message),{stopped:true,badReply:true,...extra});
-const redoHints={builder:'Return the complete file or files for this step now, in the same reply as anything else you want to say.',tester:'Write the tests yourself now: return at least one new file ending in .test.mjs that runs the real app and checks the request. The Builder\'s own tests do not count, and a report without files does not count. If you agree with a test file that an earlier Tester wrote, send that whole file again.',reviewer:'Return the review object now, with every identifier copied exactly from reviewBinding.'};
+const redoHints={builder:'Return the complete file or files for this step now, in the same reply as anything else you want to say.',tester:'Write the tests yourself now: return at least one new file ending in .test.mjs that runs the real app and checks the request. The Builder\'s own tests do not count, and a report without files does not count. If you agree with a test file that an earlier Tester wrote, send that whole file again.',reviewer:decideNow};
 function acceptReply(studio,response){
  try{safeWorkspaceContent(studio,response);}
  catch(error){
@@ -128,6 +128,8 @@ export class ProjectStudio {
   // The owner saw the Builder's reason for changing a check and pressed Retry.
   const checkChangeAllowed=mode==='resume'&&priorState.checkRefused==='owner'&&goal.trim()===priorState.goal?.trim();
   const nextState={...priorState,...(newTeam?{roles:newTeam,pendingRoles:null}:{}),checkRefused:null,checkChangeAllowed,...(mode==='rebuild'||newBuild?{changedChecks:null,checkCorrection:null,testsReturned:0,failedChecks:false,ownerQuestion:null,openRequest:null,openWork:null}:{}),...(newBuild?{developmentMethod:method,developmentMethodGoal:goal,plan:null,methodEvidence:null,methodBaseline:null,methodRegressionName:null,builderVerification:null,builderChecks:null,verificationPlan:null,blueprint:null,blueprintBaseline:null}:{}),...(mode==='rebuild'||newBuild?{blueprintFix:null}:{}),askedAgain:null,badReplies:null,solvedProblems:null,...(plan.correction&&!enableCouncil?{problems:plan.correction.findings,corrections:(priorState.corrections||0)+1,correctionActive:true}:{}),...(priorState.mediaInput?{mediaInput:newBuild?null:{...priorState.mediaInput,instruction:body.prompt===undefined?priorState.mediaInput.instruction:prompt.trim()}}:{}),goal,phase,failure:null,alert:null,currentAgent:null,activeExecutionId:null,writeAccess:null,runApproval:null,repairTally:{},workerChanged:false,freeAgain:null,fallbackUnavailable:[],fallbackAttempt:null,fallbackCheck:null,attempt,retryOf:priorRequest,retryMode:mode,teamCheckpointHash:plan.checkpointHash,pinnedRoot:root,...(checkChangeAllowed?{problems:['The owner agrees that the failing check is wrong. Correct that check, and nothing that already works.']}:{}),...(checking||mode==='rebuild'||newBuild?{handEdits:null}:{}),...(checking?{tests:null,review:null,testProvenance:null,earlierTests:priorState.testProvenance||priorState.earlierTests||null,problems:[],corrections:0,correctionActive:false,repeat:{key:null,count:0,streaks:{}}}:{}),...((mode==='rebuild'||newBuild)?{authors:[],tests:null,review:null,testProvenance:null,earlierTests:mode==='rebuild'?priorState.testProvenance||priorState.earlierTests||null:null,problems:[],corrections:0,correctionActive:false,repeat:{key:null,count:0,streaks:{}}}:{})};
+  // A pause for another reason must not hide what the Reviewer asked for before it.
+  if(mode==='resume'&&phase==='builder'&&!checking&&!newBuild){const waiting=stillOpen(nextState);if(waiting.length)nextState.problems=[...(nextState.problems||[]),...waiting];}
   let proposal=null;
   try{transaction(this.db,()=>{
    const live=this.get(chatId),allowed=checking?[j.status]:newBuild?['awaiting_owner']:['paused','stopped'];if(live.version!==j.version||!allowed.includes(live.status)||this.active.has(chatId))throw new ApiError(409,'This session changed. Refresh before Retry.');
@@ -550,11 +552,13 @@ export class ProjectStudio {
       if(phase!=='builder'||response.files.length||response.review!=null||response.methodEvidence!=null)throw Object.assign(Error('Tool requests must be returned alone before a Builder patch.'),{code:'tool_request_invalid',stopped:true,badReply:true});
       if(toolRounds>=4)throw Object.assign(Error('The Builder exceeded the approved project-tool rounds.'),{code:'tool_round_limit',stopped:true});
       const results=[];
-      for(const request of requestedTools.slice(0,6)){
+      for(const asked of requestedTools.slice(0,6)){
+       // Dev Squad lists commands as one phrase, so a worker may send them that way. The same allowlist decides.
+       const words=typeof asked.command==='string'&&!asked.args?.length?asked.command.trim().split(/\s+/):[],request=words.length>1?{...asked,command:words[0],args:words.slice(1)}:asked;
        let result;
        try{result=await this.tools.run(j.project_id,{approvedBy:'owner',confirm:true,command:request.command,args:request.args,timeoutMs:120000});}
        // Nothing was started, so the Builder is told and can carry on.
-       catch(error){if(!(error instanceof ApiError))throw error;results.push({command:[request.command,...(Array.isArray(request.args)?request.args:[])].join(' ').slice(0,200),status:'refused',exit:null,output:['This command did not run. '+error.message,'Commands you may request: '+this.tools.status(j.project_id).commands.join('; ')]});continue;}
+       catch(error){if(!(error instanceof ApiError))throw error;results.push({command:[request.command,...(Array.isArray(request.args)?request.args:[])].join(' ').slice(0,200),status:'refused',exit:null,output:['This command did not run. '+error.message,'Carry on without this command. Dev Squad runs all the tests itself in a separate safe copy as soon as you return your files, so a command that did not run is no reason to stop.','Commands you may request: '+this.tools.status(j.project_id).commands.join('; ')]});continue;}
        results.push({command:result.command,status:result.status,exit:result.exit,timedOut:result.timedOut,output:result.output.slice(-20),truncated:result.truncated});}
       this.team.safe(results);
       this.executions.record(turnId,{status:'tool_requested',completedAt:now(),toolRound:++toolRounds});
@@ -582,6 +586,11 @@ export class ProjectStudio {
     j=this.current(id,controller);if(Array.isArray(response?.files))response.report=readableReport(response.report);if(!Array.isArray(response?.files))throw unusable('Worker returned an incomplete result: the files list is missing.');response.files=plainFiles(response.files);acceptReply(this,response);if(phase!=='builder')this.executions.record(executionId,{status:'completed',completedAt:now()});
     // A fresh empty folder needs an artifact before independent testing can begin.
     if(phase==='builder'&&response.files.length===0&&snapshot.files.length===0)throw unusable('Builder returned no project files for the empty workspace; testing did not start.');
+    // The worker copied one of Dev Squad's own blanks into a file. Ask once; an app may really need such words.
+    const hidden=response.files.flatMap(file=>{const before=new Set(blanks(projectContents(repo).get(file.path)||''));return blanks(file.content).filter(word=>!before.has(word)).map(word=>file.path+' contains '+word);});
+    if(phase!=='reviewer'&&hidden.length&&this.askAgain(id,['Your files were not saved. '+hidden.slice(0,6).join('; ')+'. Dev Squad puts those words where it hides something in a message; they are not a real value. Send the complete answer again with the real value, worked out from the project files. Keep the words only if the app itself must show them.'],phase,revisionHash,executionId))continue stages;
+    // Nothing changed although the Reviewer's request is open: ask once. If the answer stays the same, the Reviewer decides.
+    if(phase==='builder'&&!response.files.length&&j.state.openRequest?.length&&!j.state.failedChecks&&this.askAgain(id,['You changed no files, but the Reviewer asked for this and it is still open. Do it now with what you have; ask the owner only if you cannot go on without an answer. If it is already done or is wrong, name the file and the exact reason in your report. '+j.state.openRequest.join(' ')],'builder',revisionHash,executionId)){this.event(id,'worker_report',{executionId,requestId:j.request_id,phase,report:response.report,usage:response.usage||null,httpStatus:response.httpStatus||null,model:typeof response.model==='string'?response.model:null},agent);continue stages;}
     this.event(id,'worker_report',{executionId,requestId:j.request_id,phase,report:response.report,usage:response.usage||null,httpStatus:response.httpStatus||null,model:typeof response.model==='string'?response.model:null},agent);
     }
     const runTests=async(options)=>{

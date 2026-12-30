@@ -48,7 +48,7 @@ export class StudioRunScope {
   const free=agents.has(nemotronId)?{model:nemotronModel,maxOutput:2048,timeoutMs:freeTimeoutMs}:null;
   const council=this.councilFor(j);
   const testCommand=s.projectTestCommand(j.project_id),testScriptHash=testCommand?hashText(JSON.stringify(configuredTestScript(repo))):null;
-  const limits={paid,free,adaptiveBatches:true,maxCalls:3*agents.size+3*projectContextRounds,projectContextRounds,testCommand,testScriptHash,perRole:1,timeoutMs:300000,maxOutputBytes:65536,...(council?{council}:{})};
+  const limits={paid,free,adaptiveBatches:true,maxCalls:3*agents.size+3*projectContextRounds,projectContextRounds,testCommand,testScriptHash,perRole:1,timeoutMs:600000,maxOutputBytes:65536,...(council?{council}:{})};
   const issues=[];
   if(directTeam(j.state.roles)){
    Object.assign(limits,{directTeam:providerTeamTerms(j.state.roles),maxCalls:3,adaptiveBatches:false,projectContextRounds:0});

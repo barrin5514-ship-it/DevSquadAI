@@ -106,3 +106,84 @@ Three tests expected the old behavior and now expect the new one exactly: a free
 author of handed-on tests stays on record, and a DeepSeek 5xx answer is a known failure (its reserved cost is still kept).
 
 The second full run, after those fixes: 2061 passes, 0 failures.
+
+## The bike shop again, 30 December
+
+**Why every Retry stopped:** the app still running was the version from before these fixes. Two AIs named the same bug
+and the same fix (`owner.js`: the first date has index 0, which was read as "missing"), but the third could not answer,
+so that version paused without repairing.
+
+Real AIs, copies of the project as it stood:
+
+| Start | Code | Result after one Retry |
+|---|---|---|
+| Normal | commit 4cbfe21 | Ready for the owner in 157 s; its 12 tests pass |
+| Free | commit 4cbfe21 | Repaired, 12 tests pass, then paused: the free Reviewer left its decision empty twice |
+| Free, same copy | with the first fix below | Ready for the owner in 12 s |
+
+Three more faults, found by those runs and by 40 new strict tests from Codex (`tests/strict/codex4-*`, simulated
+workers; 37 passed at first, 40 now):
+
+- The free Reviewer took old chat lines ("only the plan, no code") as its orders and left its decision empty. The shared
+  rules now say those lines are done with, and a second ask only accepts a form that contains a decision.
+  Tried live with the free model: 2 of 2 usable, against 0 of 1 with the old form.
+- Group rounds from before a Retry still counted, so after eight of them every Retry would have stopped at once.
+  Only rounds since the last Retry count now.
+- When the Reviewer could not answer, two matching diagnoses were repaired but recorded as "did not agree".
+
+DeepSeek reviewed the repair group, Retry and the Reviewer change. Its concerns did not hold when traced in the code.
+
+A full run with these fixes had 2,100 passes and 2 failures. Both came from the third fix going too far: it also counted
+a garbled reply, or a Reviewer that answered without a plan, as agreement. It now only covers a failing test or review
+where the Reviewer sent no usable vote.
+
+A church library built from scratch on this code was sent back by the Reviewer four times, and three of those only asked for
+stricter tests. The Reviewer is now told to list everything at once, and not to send work back over a test
+that passes but could be stricter.
+
+That library build then stopped for another reason. Claude ran out of time, Codex took over, and it needed to read three
+test files of about 9 KB. Dev Squad gave out 5,000 characters of each per turn and allowed two turns, so the step was
+refused twice and paused. A turn now gives 30,000 bytes instead of 20,000, short files leave their room to long ones,
+and there are three turns per step.
+
+With more room to read, that library went on to "ready for the owner", but the result was wrong. Codex reported BLOCKED
+and changed nothing, and another Reviewer approved the same files that the first Reviewer had sent back. The pause had
+replaced the problem list, so Retry told the Builder only about the reading limit. Two corrections: Retry now repeats the
+Reviewer's open request to the Builder, and a Builder that changes nothing while such a request is open is asked once
+more. If it still changes nothing, the Reviewer decides, with its request in view.
+
+## The bike shop from an empty folder, 30 December
+
+With real workers and the normal start it reached "ready for the owner" in 430 seconds without a Retry; its own 14 tests
+passed. Reading the finished files showed a fault that no test or Reviewer stopped: the database location was the text
+"[path removed]". The repair plan had said ../data/bookings.sqlite, Dev Squad's cleaning blanked it, and the Builder copied
+the blank. Repair plans now keep the project's own relative paths, and a file that newly contains one of Dev Squad's
+blanks is sent back once with the reason. Folders on the laptop are still hidden.
+
+## Why the library kept asking for files
+
+The third reading turn did not help: the library is about 98 KB, a packet could hold 128 KB, and only 48 KB of files came
+with the first message. Each read made the packet too big, so files already shown were dropped and the worker asked for
+those. The first message now holds up to 96 KB of files and a packet up to 240 KB, enough for all allowed reads together.
+The instructions told workers to ask again so that Dev Squad would pause; they now say to finish at zero turns left. A
+command sent as one phrase, such as "npm test", was refused although it was on the list; it is now read correctly.
+
+## Second bike shop from an empty folder, all fixes above
+
+Real workers, normal start: ready for the owner in 413 seconds without a Retry, 27 of 27 tests in its own suite. Used in
+the browser: a booking saved with the server's price, the same slot refused (409), Sunday and 9:30 refused (400), and the
+owner page listed it. The library replay no longer got a false approval: the Reviewer asked for the change again. It then
+stopped because Claude reached the five-minute limit on a large rewrite. A step may now take ten minutes; a worker that
+is silent for three is still stopped. Workers also could not start npm on Windows (spawn npm ENOENT) and gave up. They
+are now told to carry on, because Dev Squad runs the tests itself. Starting npm for them was left off on purpose: it
+would run worker-written code outside the isolated test copy. That is the owner's decision.
+
+## Where this stands, 30 December
+
+- Full suite (npm test, serial): tests 2174, pass 2174, fail 0.
+- Bike shop from an empty folder: finished without a Retry in both runs. Those builds ran before the last two changes
+  (ten-minute limit, clearer reply when a command cannot run).
+- Church library: NOT finished. Claude was still writing when ten minutes ran out, and Codex was out of credits. The
+  whole sign-in rewrite is asked for in one answer. Proposed, not built: treat a timeout while output is still arriving
+  like a reply that was too long, and ask for one part at a time.
+- Status: PARTIALLY VERIFIED. Nothing here is committed.

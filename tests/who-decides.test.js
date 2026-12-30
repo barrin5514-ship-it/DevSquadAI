@@ -1,3 +1,5 @@
+import {loadConfig} from '../src/config/index.js';
+import {ApiError} from '../src/middleware/errors.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +16,7 @@ import {rulesFor} from '../src/services/studio-rulebook.js';
 import {councilInstruction} from '../src/services/studio-repair-council.js';
 import {containsWorkspaceCredentials} from '../src/services/studio-privacy.js';
 import {cleanReport} from '../src/services/report-cleaning.js';
-import {safeFailedReply} from '../src/services/studio-failure-evidence.js';
+import {safeCouncilText,safeFailedReply} from '../src/services/studio-failure-evidence.js';
 import {mergeBlueprint,blueprintProblems,builtBlueprint} from '../src/services/studio-blueprint.js';
 
 // Simulations of what stopped the real builds on 28 December 2026: workers that
@@ -167,7 +169,7 @@ test('a worker asked again starts with the files it had asked for, instead of lo
   if(phase!=='tester')return null;
   const seen=p.files.some(x=>x.path==='z-rule.mjs');asks.push(seen);
   return seen?null:{report:'I need the rule.',files:[],review:null,contextRequests:[{operation:'read',path:'z-rule.mjs'}]};}}));
- assert.deepEqual(asks,[false,false,false,true]);assert.equal(f.done.status,'awaiting_owner',f.done.state.alert);assert.equal(f.count('tester','codex-personal'),4,'the same Tester carries on');
+ assert.deepEqual(asks,[false,false,false,false,true]);assert.equal(f.done.status,'awaiting_owner',f.done.state.alert);assert.equal(f.count('tester','codex-personal'),5,'the same Tester carries on');
 });
 test('after a failed check the Builder first sees that test file, however big the project is',async t=>{
  const f=await teamRun(t,big({tests:once(),worker:({phase,n})=>phase==='tester'?{...good.tester(),files:[{path:'verification/app.test.mjs',content:invented}]}:null}));
@@ -265,4 +267,71 @@ test('a repair plan the group agrees is for the Tester goes to the Tester, also 
  assert.equal(theirs.done.status,'awaiting_owner',theirs.done.state.alert);assert.equal(theirs.count('builder'),1);assert.equal(theirs.count('tester'),2);
  const app=await teamRun(t,{...shop(),council:agreed('Correct the total in page.txt so the Tester check passes.'),tests:once()});
  assert.equal(app.done.status,'awaiting_owner',app.done.state.alert);assert.equal(app.count('builder'),2);
+});
+// The real library build: three reviews in a row only found another way a passing test could be stricter.
+test('the Reviewer is told to list everything at once and not to send work back over a stricter test',()=>{
+ const said=rulesFor('reviewer').yours.join(' ');assert.match(said,/every problem you can see now/);assert.match(said,/could be stricter is not a reason/);
+ assert.match(said,/Do not approve while a required check is missing/);
+});
+// The real library build: after a pause, Retry told the Builder only about the pause. It changed nothing, and another Reviewer approved.
+const ask='page.txt lets anyone in; check the sign-in on the server.',f0={seen:p=>(p.problems||[]).join(' ').includes(ask)||(p.problems||[]).length>0};
+test('after a pause and Retry the Builder still hears what the Reviewer asked for',async t=>{
+ let broken=true;
+ const f=await teamRun(t,{roles,available:['deepseek','codex-personal','claude-code'],worker:({agent,phase,n,p})=>wants([ask])({phase,n,p})||(phase==='builder'&&broken&&f0.seen(p)?{report:'x'}:null)});
+ assert.equal(f.done.status,'paused',f.done.state.alert);broken=false;
+ // What the library's record held at this point: only the reason for the pause, with the request kept apart.
+ f.r.db.prepare("UPDATE studio_chats SET state=json_set(state,'$.problems',json(?),'$.openRequest',json(?),'$.openWork',json(?)) WHERE id=?").run(JSON.stringify(['This role needs more project context.']),JSON.stringify([ask]),JSON.stringify([ask]),f.id);
+ const before=f.count('builder'),done=await f.retry();
+ const told=f.calls.filter(c=>c.phase==='builder')[before];
+ assert.ok(told,'a Builder ran');assert.ok(told.problems.join('\n').includes(ask),JSON.stringify(told.problems));
+ assert.equal(done.status,'awaiting_owner',done.state.alert);
+});
+test('a Builder that changes nothing while the Reviewer\'s request is open is asked once more, not passed on in silence',async t=>{
+ let idle=0;
+ const f=await teamRun(t,{roles,council:split(),worker:({phase,n,p})=>wants([ask])({phase,n,p})||(phase==='builder'&&f0.seen(p)&&!idle++?{...good.builder(1),report:'BLOCKED. Nothing changed.',files:[]}:null)});
+ assert.equal(f.done.status,'awaiting_owner',f.done.state.alert);assert.equal(f.count('builder'),3);
+ assert.ok(f.calls.filter(c=>c.phase==='builder')[2].problems.join('\n').includes(ask));
+});
+test('a Builder that twice says no change is needed leaves the decision to the Reviewer',async t=>{
+ const f=await teamRun(t,{roles,council:split(),worker:({phase,n,p})=>wants([ask])({phase,n,p})||(phase==='builder'&&f0.seen(p)?{...good.builder(1),report:'The check is already there.',files:[]}:null)});
+ assert.equal(f.done.status,'awaiting_owner',f.done.state.alert);assert.equal(f.count('builder'),3);assert.equal(f.count('reviewer'),2);
+});
+// The real bike shop: the repair plan said "../data/bookings.sqlite", cleaning blanked it, and the finished app got the blank as its database location.
+test('a repair plan keeps the project\'s own relative paths and still hides folders on the laptop',()=>{
+ const team={coordinator:{configuredSecrets:()=>[]}},said=text=>safeCouncilText(team,text);
+ for(const own of ["new URL('../data/bookings.sqlite', import.meta.url)","import {a} from '../src/a.js'","require('../../lib/b.cjs')"])assert.equal(said(own),own);
+ for(const outside of ['../../Users/someone/notes.txt','..\\..\\Users\\someone\\notes.txt','../../home/someone/x','C:\\Users\\someone\\a.txt','/home/someone/a','~/notes',"'../../Users/someone/a.txt'",'../someone/a.js'])assert.doesNotMatch(said('Read '+outside),/someone|notes/,outside);
+});
+test('a file that contains one of Dev Squad\'s own blanks is sent back once with the reason',async t=>{
+ const blank="const db='[path removed]';",f=await teamRun(t,{roles,council:split(),worker:({phase,n})=>phase==='builder'&&n===1?{...good.builder(1),files:[...good.builder(1).files,{path:'db.mjs',content:blank}]}:null});
+ assert.equal(f.done.status,'awaiting_owner',f.done.state.alert);assert.equal(f.count('builder'),2);
+ assert.match(f.calls.filter(c=>c.phase==='builder')[1].problems.join(' '),/db\.mjs[^]*\[path removed\]/);
+ assert.ok(!f.done.revisions.some(r=>String(r.next_content).includes('path removed')),'the blank was never saved');
+});
+test('an app that really needs such words is not held up for ever',async t=>{
+ const f=await teamRun(t,{roles,council:split(),worker:({phase,n})=>phase==='builder'?{...good.builder(n),files:[...good.builder(n).files,{path:'clean.mjs',content:"export const blank='[path removed]';"}]}:null});
+ assert.equal(f.done.status,'awaiting_owner',f.done.state.alert);assert.equal(f.count('builder'),2);
+});
+test('a command written the way Dev Squad lists it is understood, and others are still refused',async t=>{
+ const ran=[],f=await teamRun(t,{roles,council:split(),worker:({phase,n,s})=>{
+  if(phase!=='builder'||n!==1)return null;
+  const real=s.tools.run.bind(s.tools);s.tools.run=async(id,body)=>{if(body.command==='npm'&&body.args.join(' ')==='test'){ran.push('npm test');return {command:'npm test',status:'completed',exit:0,timedOut:false,output:[],truncated:false};}return real(id,body);};
+  return {report:'Check first.',files:[],review:null,methodEvidence:null,toolRequests:[{command:'npm test',args:[]},{command:'npm publish',args:[]},{command:'npm test && del x',args:[]}]};}});
+ assert.equal(f.done.status,'awaiting_owner',f.done.state.alert);assert.deepEqual(ran,['npm test']);
+ const results=f.calls.filter(c=>c.phase==='builder')[1].packet.toolResults;assert.deepEqual(results.map(r=>r.status),['completed','refused','refused']);
+});
+// The real library build: npm could not start, so Codex reported BLOCKED although Dev Squad runs the tests itself.
+test('a command that cannot run does not stop the Builder: it is told that Dev Squad runs the tests itself',async t=>{
+ const f=await teamRun(t,{roles,council:split(),worker:({phase,n,s})=>{
+  if(phase!=='builder'||n!==1)return null;
+  s.tools.run=async()=>{throw new ApiError(500,'The project tool could not start: spawn npm ENOENT');};
+  return {report:'Check first.',files:[],review:null,methodEvidence:null,toolRequests:[{command:'npm',args:['test']}]};}});
+ assert.equal(f.done.status,'awaiting_owner',f.done.state.alert);
+ const said=f.calls.filter(c=>c.phase==='builder')[1].packet.toolResults[0].output.join(' ');
+ assert.match(said,/runs? (all )?the tests itself/i);assert.match(said,/without this command/i);
+});
+test('a Builder has ten minutes for a large step',async t=>{
+ const f=await teamRun(t,{roles,council:split()}),limit=f.done.state.runApproval.timeoutMs;
+ assert.equal(limit,600000);const {studioTimeouts}=loadConfig({DATABASE_PATH:'x.sqlite',WORKSPACE_DIR:'x',BACKUP_DIR:'y'});
+ assert.equal(studioTimeouts['claude-code'],600000);assert.equal(studioTimeouts['codex-personal'],600000);
 });
