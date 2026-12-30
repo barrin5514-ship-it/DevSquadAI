@@ -7,7 +7,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "start": "node --use-system-ca src/server.js",
+    "start": "node scripts/start.js",
     "checklist": "node scripts/checklist.js",
     "test": "node scripts/test-serial.js",
     "exam": "node scripts/exam.js",

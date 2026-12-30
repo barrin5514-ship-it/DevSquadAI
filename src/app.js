@@ -7,6 +7,7 @@ import {consoleRoutes,dashboardAccess} from './routes/console.js';
 import {askRoutes} from './services/ask-chat.js';
 import {Pictures} from './services/pictures.js';
 import {Speech} from './services/speech.js';
+import {UpdateCheck} from './services/update-check.js';
 import path from 'node:path';
 import {claimRuntime} from './services/runtime-lease.js';
 import express from 'express';
@@ -38,10 +39,14 @@ export function createApp(config, options = {}) {
     team.studio.handoffs.recoverInterrupted();
     // Close the network-only preview brokers with this backend, including tests.
     const listen=app.listen.bind(app);app.listen=(...args)=>{const server=listen(...args);server.once('close',()=>{team.preview.close();team.fileActions.close();pictures.close();});return server;};
+    // Replies still being written on the Ask page count as busy, the same as a build.
+    let asking=0;const studio=team.studio;
+    team.updates=new UpdateCheck({busy:()=>asking>0||studio.active.size>0||studio.pending.size>0,restart:options.restart,...options.updateOptions});
     const access=dashboardAccess(),parseJSON=express.json({limit:'1mb'}),legacy=controllers(store,service,config);
     app.disable('x-powered-by');
     app.use('/api/console',parseJSON,consoleRoutes(team,service,access,ai,options.fetchImpl));
     app.use('/api/team',access.local,access.requireToken,parseJSON,teamRoutes(team));
+    app.use('/api/ask',(req,res,next)=>{if(req.method==='POST'){asking++;res.once('close',()=>{asking--;});}next();});
     app.use('/api/ask',access.local,access.requireToken,parseJSON,askRoutes(options.fetchImpl,config.exaKey,pictures,new Speech(config.speechFolder,options.speechOptions)));
     app.get('/ask',(req,res)=>res.set('Content-Security-Policy',"default-src 'self'; img-src 'self' https:; media-src blob:; frame-ancestors 'none'").sendFile(fileURLToPath(new URL('./dashboard/ask.html',import.meta.url))));
     app.get('/ask/pictures/:name',access.local,(req,res,next)=>{const name=pictures.file(req.params.name);if(!name)return next(new ApiError(404,'That picture is no longer here.'));res.set('Cross-Origin-Resource-Policy','same-origin').sendFile(name,{root:pictures.output,cacheControl:false});});
@@ -71,6 +76,7 @@ export function createApp(config, options = {}) {
     app.get('/team-preview.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/preview.js',import.meta.url))));
     app.get('/team-live-workspace.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/live-workspace.js',import.meta.url))));
     app.get('/team-output.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/output.js',import.meta.url))));
+    app.get('/team-update.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/update-notice.js',import.meta.url))));
     app.get('/team-dashboard.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/dashboard.js',import.meta.url))));
     app.get('/team/style-preview',(req,res)=>res.redirect('/team#styles'));
     app.get('/team/style-preview/content',(req,res)=>res.set('Content-Security-Policy',"default-src 'self'; style-src 'self'; script-src 'none'; frame-ancestors 'self'; form-action 'none'").sendFile(fileURLToPath(new URL('./dashboard/style-preview.html',import.meta.url))));

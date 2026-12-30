@@ -43,6 +43,8 @@ export function consoleRoutes(team,service,access,ai,transport){
  });
  if(ai&&process.env.DEVSQUAD_APPROVED_DRAFTS==='1')draftRoutes(r,team,ai,send,transport);
  r.get('/session',(req,res)=>send(res,{token:access.token,approvedDrafts:process.env.DEVSQUAD_APPROVED_DRAFTS==='1'}));
+ r.get('/update',(req,res)=>send(res,team.updates.status()));
+ r.post('/update/restart',async(req,res)=>{team.fields(req.body,[]);const result=await team.updates.begin();res.once('close',()=>team.updates.restart());send(res,result,202);});
  // Old scoped/demo dispatch is retired. Existing records remain readable, but
  // cannot start an unexpected paid job through an obsolete control.
  r.use((req,res,next)=>{if(req.method==='POST'&&/^(?:\/big-three\/hello|\/demo-workers\/|\/messenger\/setup-sample|\/shared-jobs\/[^/]+\/(?:run|messenger\/(?:prepare|start|resume|pickup))|\/tasks\/[^/]+\/(?:shared-job|paid-(?:run|quote)|review-(?:run|quote))|\/paid\/balance)/.test(req.path))return next(new ApiError(410,'The old scoped/demo workflow is retired. Use Projects and Run.'));next();});
