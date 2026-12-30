@@ -27,4 +27,6 @@ Use VERIFIED only when required functional checks passed. Otherwise report
 PARTIALLY VERIFIED, FAILED or BLOCKED and identify precisely what remains.
 Clearly label deterministic local workers as simulations, never real AI evidence.
 No hidden reasoning or credentials may enter terminal output or saved events.
-Final acceptance belongs to the owner. No push, merge or deployment without approval.
+Final acceptance belongs to the owner.
+Pushing is approved in advance: once the tests for a fix pass, commit it and push it to the
+current working branch on GitHub without asking. Merging and deployment still need approval.
