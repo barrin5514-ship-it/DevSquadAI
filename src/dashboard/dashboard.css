@@ -212,13 +212,13 @@ body.studio-app{--studio-base:#0c0e17;--studio-panel:#11141f;--studio-line:#2c30
 .coding-workspace .message-composer.composer-minimized{height:44px;min-height:44px;max-height:44px;padding:6px 10px;overflow:hidden}.composer-collapse-bar{display:flex;align-items:center;gap:8px;min-height:30px}.composer-collapsed-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aeb5cb;font-size:12px}.composer-collapse-bar button{font-size:11px;padding:4px 8px;min-height:28px;flex:none}.conversation-team-settings[hidden]{display:none!important}
 /* Chat-first workspace: this is the sole active workspace layout. The older
    .coding-workspace rules above remain only for the no-module fallback. */
-.studio-app.chat-first{--chat-bg:#0d111b;--chat-surface:#121824;--chat-border:#30384b;--chat-accent:#a98aff;--chat-tools-width:var(--workspace-development,300px);font-family:'Segoe UI Variable','Segoe UI',sans-serif;background:var(--chat-bg);color:#e9edf7;overflow:hidden}
+.studio-app.chat-first{--chat-bg:#0d111b;--chat-surface:#121824;--chat-border:#30384b;--chat-accent:#a98aff;--chat-tools-width:max(300px,min(var(--workspace-panel,440px),100% - 380px));font-family:'Segoe UI Variable','Segoe UI',sans-serif;background:var(--chat-bg);color:#e9edf7;overflow:hidden}
 .studio-app.chat-first .sidebar{display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;width:var(--workspace-sidebar,230px);padding:18px 14px 10px;background:#101520;border-right:1px solid var(--chat-border);overflow:hidden;z-index:30}
 .studio-app.chat-first .shell{height:100dvh;min-height:0;margin-left:var(--workspace-sidebar,230px);display:flex;flex-direction:column;overflow:hidden}
 .studio-app.chat-first .topbar{height:58px;min-height:58px;padding:0 16px;gap:12px;background:#101520;border-bottom:1px solid var(--chat-border)}
 .chat-sidebar-toggle{flex:none;font-size:18px!important;padding:5px 8px!important}
 .studio-app.chat-first #content{display:flex;flex:1 1 0;min-height:0;min-width:0;overflow:hidden;width:100%;max-width:none;padding:14px;margin:0}
-.chat-first .chat-workspace-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,var(--chat-tools-width));grid-template-rows:minmax(0,1fr);gap:12px;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;position:relative}
+.chat-first .chat-workspace-grid{display:grid;grid-template-columns:minmax(0,1fr) var(--chat-tools-width);grid-template-rows:minmax(0,1fr);gap:12px;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;position:relative}
 .chat-first.development-closed .chat-workspace-grid{grid-template-columns:minmax(0,1fr)}
 .chat-first .conversation-pane{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;flex:initial;background:var(--chat-bg);border:1px solid var(--chat-border);border-radius:12px;overflow:hidden}
 .chat-first .chat-project-header{display:flex;flex:0 0 auto;align-items:center;gap:8px;padding:12px 14px;min-height:66px;height:auto;border-bottom:1px solid var(--chat-border);background:#121723;flex-wrap:wrap}
@@ -309,8 +309,7 @@ body.studio-app{--studio-base:#0c0e17;--studio-panel:#11141f;--studio-line:#2c30
 .chat-first .chat-workspace-grid>.workspace-separator{position:absolute;right:calc(var(--chat-tools-width) + 3px);top:0;bottom:0;width:6px;z-index:5;opacity:0;cursor:col-resize}
 .chat-first .chat-workspace-grid>.workspace-separator:hover,.chat-first .chat-workspace-grid>.workspace-separator:focus-visible{opacity:1;background:#8c65d7}
 .chat-first.development-closed .chat-workspace-grid>.workspace-separator{display:none}
-.chat-first.development-expanded{--chat-tools-width: min(440px,35vw)}
-.chat-first.preview-expanded{--chat-tools-width: min(440px,35vw)}
+.chat-first.preview-expanded{--chat-tools-width:max(300px,100% - 380px)}
 .chat-first .navigation-root{display:none}.chat-first .navigation-files{font-size:12px}
 .chat-first .project-navigation .project-shortcuts{gap:4px}.chat-first .project-navigation .project-shortcuts button{padding:4px 6px;font-size:10px}
 .chat-first .navigation-project{padding:4px 0;border:0}.chat-first .navigation-project.active-project{background:#26203d;border-radius:8px}
@@ -337,7 +336,7 @@ body.studio-app{--studio-base:#0c0e17;--studio-panel:#11141f;--studio-line:#2c30
 .chat-first .project-readonly{margin:0 12px 8px;font-size:11px}.chat-first .owner-decision{margin:0 12px 10px;font-size:12px;align-self:flex-start}
 .chat-first button:focus-visible,.chat-first summary:focus-visible{outline:2px solid #bd96ff;outline-offset:2px}
 @media(max-width:1100px){.chat-first .chat-project-header{padding:10px;gap:6px}.chat-first .chat-project-name{flex-basis:130px}.chat-first .chat-project-name h2{font-size:15px}}
-@media(max-width:900px){.studio-app.chat-first .sidebar{width:var(--workspace-sidebar,230px);z-index:40}.chat-first .chat-workspace-grid{grid-template-columns:minmax(0,1fr)}.chat-first .workspace-tools{display:none}.chat-first.tools-peek .workspace-tools{display:flex;position:fixed;right:10px;top:68px;bottom:10px;width:min(320px,calc(100vw - 80px));z-index:45;box-shadow:0 15px 55px #0009}.chat-first .chat-workspace-grid>.workspace-separator{display:none}.studio-app.chat-first #content{padding:8px}.chat-first .message-thread{padding:16px}.chat-first .chat-project-header{min-height:60px}}
+@media(max-width:900px){.studio-app.chat-first .sidebar{width:var(--workspace-sidebar,230px);z-index:40}.chat-first .chat-workspace-grid{grid-template-columns:minmax(0,1fr)}.chat-first .workspace-tools{display:none}.chat-first.tools-peek .workspace-tools{display:flex;position:fixed;right:10px;top:68px;bottom:10px;width:min(560px,calc(100vw - 80px));z-index:45;box-shadow:0 15px 55px #0009}.chat-first .chat-workspace-grid>.workspace-separator{display:none}.studio-app.chat-first #content{padding:8px}.chat-first .message-thread{padding:16px}.chat-first .chat-project-header{min-height:60px}}
 @media(max-width:560px){.studio-app.chat-first .topbar{padding:0 8px;height:48px;min-height:48px;gap:5px}.chat-first .topbar .crumb,.chat-first .topbar #connection,.chat-first .topbar #refresh{display:none}.chat-first .top-actions{gap:4px}.chat-first .topbar #page-label{font-size:11px}.chat-first .chat-project-name{flex-basis:110px}.chat-first .chat-project-name h2{font-size:14px}.chat-first .chat-project-icon{width:27px;height:27px;font-size:11px}.chat-first .chat-project-header{padding:8px;gap:5px}.chat-first .chat-status{font-size:9px;padding:3px 6px}.chat-first .chat-project-header .workspace-action{font-size:10px;padding:4px 6px}.chat-first .message-thread{padding:14px 10px;gap:16px}.chat-first .message-text{margin-left:0;font-size:13px}.chat-first .message-code{margin-left:0;font-size:11px}.chat-first .message-composer{margin:0 7px 7px;padding:8px}.chat-first .message-composer textarea{font-size:13px}.chat-first .composer-controls{gap:3px}.chat-first .composer-controls button,.chat-first .attach-button{font-size:10px;padding:4px 5px}.chat-first .chat-notice{padding:7px;flex-wrap:wrap}.chat-first .chat-notice-label{flex-basis:100%;font-size:11px}.chat-first .composer-controls .primary{min-width:56px}.chat-first .workspace-tools .chat-tool-content{font-size:12px}}
 /* Expanded attachments/help scroll inside the composer; they cannot push chat away. */
 .chat-first .message-composer{max-height:min(280px,40dvh);overflow-y:auto;scrollbar-width:thin}
@@ -419,3 +418,91 @@ dialog.ai-draft {width:min(38rem,94vw);max-height:85vh;overflow:auto}
 /* The narrow sidebar sits beside the page. Without this, small windows push the page below it. */
 .studio-app.workspace-rail .sidebar{position:fixed}
 #update{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:8px 16px;border-bottom:1px solid #8a6d3a;background:#2d2415;color:#ffe2ad}#update[hidden],#version[hidden]{display:none}
+/* The panel on the right: five tabs, one thing at a time. */
+.chat-first .workspace-tools{overflow:hidden}
+.chat-first .panel-head{display:flex;align-items:center;gap:2px;flex:none;min-height:48px;margin:0;padding:0 6px;border-bottom:1px solid var(--chat-border)}
+.chat-first .panel-tabs{display:flex;flex:1;min-width:0;align-self:stretch;overflow-x:auto;scrollbar-width:none}
+.chat-first .panel-tab{position:relative;flex:none;min-height:47px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#aab4ca;font-size:13px;font-weight:500}
+.chat-first .panel-tab:hover{color:#f2f4fb;background:#1b2333}
+.chat-first .panel-tab[aria-selected="true"]{color:#fff}
+.chat-first .panel-tab[aria-selected="true"]::after{content:"";position:absolute;inset:auto 10px 0;border-bottom:2px solid var(--chat-accent)}
+.chat-first .panel-tab:focus-visible{outline-offset:-3px}
+.chat-first .panel-head>.workspace-action{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;background:transparent;color:#aab4ca;font-size:16px}
+.chat-first .panel-head>.workspace-action:hover,.chat-first .panel-head>[aria-pressed="true"]{background:#232c40;color:#fff}
+.chat-first .panel-other-runs{flex:none;padding:10px 14px;border-bottom:1px solid #766237;background:#29251d;font-size:12px;max-height:30%;overflow:auto}
+.chat-first .tool-panel{flex:1 1 0;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain}
+.chat-first .tool-panel[hidden],.chat-first .panel-files [hidden]{display:none}
+.chat-first .tool-panel:focus-visible{outline:2px solid #bd96ff;outline-offset:-2px}
+.chat-first .tool-panel-body{padding:14px;font-size:13px;line-height:1.55}
+.chat-first .tool-panel .hint,.chat-first .panel-note{font-size:12px;line-height:1.5;margin:4px 0 12px;color:#a7b1c8}
+.chat-first .tool-panel-body button{font-size:12px}
+.chat-first .panel-empty{margin:0;padding:26px 12px;text-align:center;color:#a7b1c8}
+.chat-first .panel-error{margin:0 0 10px;color:#ffc9c9}
+.chat-first .tool-panel .chat-tool-group{border:0;border-top:1px solid #293145;margin-top:14px}
+.chat-first .tool-panel .chat-tool-group>summary{padding:13px 0;font-size:13px}
+.chat-first .tool-panel .chat-tool-group>.chat-tool-content{padding:0 0 12px}
+.chat-first .panel-activity .chat-tool-group{border-top:0;margin-top:0;margin-bottom:12px;border-bottom:1px solid #293145}
+.chat-first .development-tabs button,.chat-first .output-tabs button{font-size:12px;padding:6px 9px}
+.chat-first .output-tabs{margin:10px 0}
+/* The panel has its own close button, so the chat header only offers to open it. */
+@media(min-width:901px){.chat-first:not(.development-closed) #chat-tools-toggle{display:none}}
+/* Preview fills the panel. */
+.chat-first .panel-preview{overflow:hidden}
+.chat-first .panel-preview .tool-panel-body,.chat-first .panel-preview .workspace-pane,.chat-first .panel-preview .preview-body{display:flex!important;flex-direction:column;height:100%;min-height:0;padding:0;gap:0}
+.chat-first .panel-preview .workspace-pane-head{display:none}
+.chat-first .panel-preview .preview-body{flex:1;overflow:hidden}
+.chat-first .preview-bar{display:flex;align-items:center;gap:6px;flex:none;padding:8px;border-bottom:1px solid #293145}
+.chat-first .preview-bar .preview-icon{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;font-size:16px;line-height:1;text-decoration:none}
+.chat-first .preview-bar .preview-page,.chat-first .preview-name{flex:1;min-width:0;height:34px;padding:0 10px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-first .preview-name{display:flex;align-items:center;padding:0 10px;border-radius:8px;background:#0d131f;color:#dbe2f1}
+.chat-first .panel-preview .preview-slot{flex:1;height:auto;min-height:0;max-height:none;background:#0b0f18}
+.chat-first .preview-start{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;color:#b4bed4}
+.chat-first .preview-start h3{margin:0;font-size:17px;font-weight:600;color:#f0f2fa}
+.chat-first .preview-start p{margin:0;max-width:34ch}
+.chat-first .preview-start .primary{min-height:40px;padding:0 18px;font-size:13px}
+.chat-first .preview-foot{flex:none;max-height:50%;overflow:auto;border-top:1px solid #293145;padding:8px 12px}
+.chat-first .preview-foot .preview-status{margin:0;font-size:12px;color:#b9c3d8}
+.chat-first .preview-foot .preview-status:empty{display:none}
+.chat-first .preview-foot .preview-status[data-kind="ready"]::before{content:"● ";color:#6fd6a0}
+.chat-first .preview-foot .preview-status[data-kind="error"]{color:#ffc9c9}
+.chat-first .preview-foot summary{font-size:12px;padding:4px 0;color:#a7b1c8;cursor:pointer}
+.chat-first .preview-foot .preview-settings{display:flex;align-items:end;gap:8px;margin:6px 0}
+/* Changes: one row per file, code underneath. */
+.chat-first .change-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.chat-first .change-counts{display:inline-flex;gap:8px;flex:none;font-size:12px;font-variant-numeric:tabular-nums}
+.chat-first .count-added{color:#7fdcaa}.chat-first .count-removed{color:#ff9d9d}
+.chat-first .change-file{margin:0 0 8px;padding:0;border:1px solid #293145;border-radius:8px;overflow:hidden;background:#0f1520}
+.chat-first .change-file>summary{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;cursor:pointer;list-style:none;font-size:13px}
+.chat-first .change-file>summary::-webkit-details-marker{display:none}
+.chat-first .change-file>summary::before{content:"›";flex:none;width:10px;color:#a7b1c8;transition:transform .12s}
+.chat-first .change-file[open]>summary::before{transform:rotate(90deg)}
+.chat-first .change-file>summary:hover{background:#182032}
+.chat-first .change-file>summary:focus-visible{outline-offset:-2px}
+.chat-first .change-name{flex:1;min-width:0;overflow-wrap:anywhere;color:#eef1f9}.chat-first .change-folder{color:#96a1b9}
+.chat-first .change-new{flex:none;padding:1px 7px;border-radius:10px;background:#1b3a2c;color:#a5ebc4;font-size:11px}
+.chat-first .change-lines{border-top:1px solid #293145;overflow-x:auto;padding:4px 0;font:12px/1.6 Consolas,"Cascadia Mono",monospace;tab-size:2;background:#0b0f18}
+.chat-first .change-line{display:flex;width:max-content;min-width:100%;padding-right:12px;white-space:pre}
+.chat-first .change-line.added{background:#12301f}.chat-first .change-line.removed{background:#3a1a20}
+.chat-first .change-number{flex:none;width:42px;padding-right:8px;text-align:right;color:#8490a8;user-select:none}
+.chat-first .change-mark{flex:none;width:16px;user-select:none}.chat-first .added>.change-mark{color:#7fdcaa}.chat-first .removed>.change-mark{color:#ff9d9d}
+.chat-first .change-gap{padding:4px 12px;color:#8d98b0;font-size:11px;background:#111827}
+/* Files */
+.chat-first .panel-file-tree .project-explorer{border:0;padding:0;max-height:none;min-height:0;overflow:visible}
+.chat-first .panel-file-tree .project-root{font-size:11px;overflow-wrap:anywhere;color:#96a1b9}
+.chat-first .panel-file-tree .explorer-heading{margin:0 0 6px}.chat-first .panel-file-tree .explorer-heading h2,.chat-first .panel-file-tree .explorer-heading h3{flex:1;margin:0;font-size:14px}
+.chat-first .panel-file-tree .file-entry{font-size:13px}
+.chat-first .file-view-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;overflow-wrap:anywhere}
+.chat-first .file-about{margin:0 0 10px;padding:0;border:0;background:transparent}.chat-first .file-about>summary{padding:6px 0;font-size:12px;cursor:pointer}
+/* Team */
+.chat-first .panel-team .chat-agent-row{padding:12px 0;gap:12px}
+.chat-first .panel-team .chat-agent-icon{width:34px;height:34px;font-size:15px}
+.chat-first .panel-team .chat-agent-label{font-size:14px}.chat-first .panel-team .chat-agent-label small{font-size:12px}
+.chat-first .agent-standing{flex:none;font-size:12px;color:#a7b1c8}
+.chat-first .agent-standing.done{color:#7fdcaa}.chat-first .agent-standing.done::before{content:"✓ "}
+.chat-first .agent-standing.busy{color:#cbb2ff;font-weight:600}.chat-first .agent-standing.busy::before{content:"● ";animation:standing 1.6s ease-in-out infinite}
+.chat-first .agent-standing.stuck{color:#ffd88e}
+@keyframes standing{50%{opacity:.3}}
+.chat-first .chat-workspace-grid>.workspace-separator{width:8px;right:calc(var(--chat-tools-width) + 2px)}
+@media(prefers-reduced-motion:reduce){.chat-first .agent-standing.busy::before{animation:none}.chat-first .change-file>summary::before{transition:none}}
+@media(max-width:900px){.chat-first #panel-widen{display:none}}
+@media(max-width:560px){.chat-first.tools-peek .workspace-tools{left:8px;right:8px;width:auto;top:56px;bottom:8px}.chat-first .panel-tab{padding:0 8px}}

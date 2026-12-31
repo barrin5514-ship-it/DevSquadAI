@@ -70,6 +70,21 @@ export function revision(studio,chatId,id){
  if(hashText(row.next_content)!==row.next_hash||row.previous_content!==null&&hashText(row.previous_content)!==row.previous_hash)throw new ApiError(409,'Revision integrity check failed');
  return safe(studio,{id:row.id,chatId:chat.id,projectId:chat.project_id,path:row.relative_path,before:row.previous_content,after:row.next_content,beforeHash:row.previous_hash,afterHash:row.next_hash,createdAt:row.created_at,status:row.previous_hash===row.next_hash?'unchanged':row.previous_content===null?'added':'modified',summary:explain(row.relative_path,row.next_content)});
 }
+// What the latest request changed, as one before and after per file. A retry of
+// the same request continues it; only a new request starts a new list.
+export function requestChanges(studio,chatId){
+ const chat=studio.get(chatId),repo=studio.root(chat.project_id);
+ const start=studio.db.prepare("SELECT created_at FROM studio_events WHERE chat_id=? AND kind='retry_started' AND json_extract(content,'$.mode')='new' ORDER BY id DESC LIMIT 1").get(chat.id)?.created_at||'';
+ const rows=studio.db.prepare('SELECT relative_path,previous_content,next_content FROM studio_revisions WHERE chat_id=? AND created_at>=? ORDER BY created_at,rowid').all(chat.id,start),found=new Map();
+ for(const r of rows){const old=found.get(r.relative_path);if(old)old.after=r.next_content;else found.set(r.relative_path,{path:r.relative_path,before:r.previous_content,after:r.next_content});}
+ let room=1500000;const files=[];
+ for(const f of [...found.values()].filter(f=>f.before!==f.after)){
+  const item={path:f.path,status:f.before===null?'added':'modified'},size=Buffer.byteLength(f.after)+Buffer.byteLength(f.before||'');
+  if(size>limit*2||size>room)files.push({...item,hidden:'This file is too large to show here.'});
+  else try{repo.resolve(f.path);files.push(safe(studio,{...item,before:f.before,after:f.after}));room-=size;}catch(error){if(!(error instanceof ApiError))throw error;files.push({...item,hidden:'This file cannot be shown here because it may hold private information.'});}
+ }
+ return {chatId:chat.id,latestRequest:!!start,files};
+}
 export function gitChange(studio,projectId,relative){
  const repo=studio.root(projectId);repo.resolve(relative);const info=repository(studio,projectId),change=info.changes.find(c=>c.path===relative);if(!info.available||!change)throw new ApiError(404,'No current Git change was found for this project file');if(!supported.test(relative))throw new ApiError(415,'Only text/code changes can be compared');
  let before=null;try{before=git(repo.root,['show','HEAD:'+relative]);}catch{if(change.status!=='added')throw new ApiError(409,'The committed file cannot be read safely');}

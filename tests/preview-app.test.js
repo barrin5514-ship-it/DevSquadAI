@@ -59,3 +59,10 @@ test('an app can use packages the project already has, and picking a page file s
  const v=await f.open();assert.equal(v.status,200,JSON.stringify(v));assert.equal(await(await fetch(v.data.url)).text(),'Shop from package');
  assert.equal((await f.open({static:true,entry:'public/owner.html'})).data.entry,'public/owner.html');assert.equal(await gone(v.data.url),true);
 });
+test('the preview lists the app\'s own pages and opens only those',async t=>{
+ const f=await fixture(t,{...shop,'public/index.html':'<title>Home &amp; shop</title>','public/owner.html':'<title>Owner</title>','node_modules/x/page.html':'<title>Not ours</title>'}),v=(await f.open()).data;
+ assert.deepEqual(v.pages,[{path:'/',title:'Home & shop'},{path:'/owner.html',title:'Owner'}]);assert.equal(v.app,true);
+ const frame=await(await fetch(f.hub+v.frame+'&page='+encodeURIComponent('/owner.html'))).text();assert.match(frame,/<iframe[^>]+src="[^"]+\/owner\.html"/);
+ for(const page of ['/other.html','//evil.example/','https://evil.example/','/"><script>'])for(const link of [v.frame,v.external]){const r=await fetch(f.hub+link+'&page='+encodeURIComponent(page),{redirect:'manual'});assert.equal(r.status,403,page);}
+ const direct=await fetch(f.hub+v.external+'&page='+encodeURIComponent('/owner.html'),{redirect:'manual'});assert.ok(direct.headers.get('location').endsWith('/owner.html'));
+});

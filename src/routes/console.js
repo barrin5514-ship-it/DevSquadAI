@@ -1,7 +1,7 @@
 import {draftRoutes} from '../services/approved-drafts.js';
 import {NemotronWorker} from '../services/nemotron-worker.js';
 import {modelHealthSnapshot} from '../services/model-health.js';
-import {fileTree,projectFile,revision,gitChange,inspection} from '../services/workspace-inspection.js';
+import {fileTree,projectFile,revision,requestChanges,gitChange,inspection} from '../services/workspace-inspection.js';
 import {PlanBuilds} from '../services/plan-build.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -100,8 +100,8 @@ export function consoleRoutes(team,service,access,ai,transport){
  r.get('/studio/projects/:id/preview',(req,res)=>send(res,team.preview.status(req.params.id)));
  r.post('/studio/projects/:id/preview',async(req,res)=>{team.fields(req.body,['url','revoke','static','entry'],[]);if(req.body.revoke===true){team.preview.revoke(req.params.id);return send(res,team.preview.status(req.params.id));}const hub=`http://${req.headers.host}`;if(req.body.static===true)return send(res,await team.preview.authorizeStatic(req.params.id,hub,req.body.entry));send(res,await team.preview.authorize(req.params.id,req.body.url,hub));});
  r.post('/studio/projects/:id/preview/refresh',async(req,res)=>{team.fields(req.body,['generation']);const s=team.preview.current(req.params.id,req.body.generation);await team.preview.probe(s);send(res,team.preview.status(req.params.id));});
- r.get('/studio/projects/:id/preview/frame',(req,res)=>team.preview.frame(req.params.id,req.query.generation,res));
- r.get('/studio/projects/:id/preview/external',(req,res)=>{const s=team.preview.current(req.params.id,req.query.generation);res.redirect(s.app?s.url.origin+(s.lastPath||'/'):s.origin+(s.entryPath||s.lastPath||'/'));});
+ r.get('/studio/projects/:id/preview/frame',(req,res)=>team.preview.frame(req.params.id,req.query.generation,res,req.query.page));
+ r.get('/studio/projects/:id/preview/external',(req,res)=>{const s=team.preview.current(req.params.id,req.query.generation),page=team.preview.page(s,req.query.page);res.redirect(page?(s.app?s.url.origin:s.origin)+page:s.app?s.url.origin+(s.lastPath||'/'):s.origin+(s.entryPath||s.lastPath||'/'));});
  r.post('/studio/projects',(req,res)=>{team.fields(req.body,['name']);send(res,team.studio.project(req.body),201);});
  const skills=team.studio.skills;
  r.get('/studio/skills',(req,res)=>send(res,{skills:skills.list(),limits:skills.limits}));
@@ -127,6 +127,7 @@ export function consoleRoutes(team,service,access,ai,transport){
  r.get('/studio/projects/:id/files',(req,res)=>send(res,fileTree(team.studio,req.params.id)));
  r.get('/studio/projects/:id/file',(req,res)=>send(res,projectFile(team.studio,req.params.id,req.query.path)));
  r.get('/studio/projects/:id/git-change',(req,res)=>send(res,gitChange(team.studio,req.params.id,req.query.path)));
+ r.get('/studio/chats/:id/changes',(req,res)=>send(res,requestChanges(team.studio,req.params.id)));
  r.get('/studio/projects/:id/inspection',(req,res)=>send(res,inspection(team.studio,req.params.id,req.query.chat||null)));
  r.get('/studio/chats/:id/revisions/:revision',(req,res)=>send(res,revision(team.studio,req.params.id,req.params.revision)));
  r.get('/studio/chats/:id',(req,res)=>send(res,team.studio.detail(req.params.id)));
