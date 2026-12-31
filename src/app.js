@@ -8,6 +8,7 @@ import {askRoutes} from './services/ask-chat.js';
 import {Pictures} from './services/pictures.js';
 import {Speech} from './services/speech.js';
 import {UpdateCheck} from './services/update-check.js';
+import {ModelWatch} from './services/model-watch.js';
 import path from 'node:path';
 import {claimRuntime} from './services/runtime-lease.js';
 import express from 'express';
@@ -42,6 +43,7 @@ export function createApp(config, options = {}) {
     // Replies still being written on the Ask page count as busy, the same as a build.
     let asking=0;const studio=team.studio;
     team.updates=new UpdateCheck({busy:()=>asking>0||studio.active.size>0||studio.pending.size>0,restart:options.restart,...options.updateOptions});
+    team.modelWatch=new ModelWatch(team,options.modelOptions);
     const access=dashboardAccess(),parseJSON=express.json({limit:'1mb'}),legacy=controllers(store,service,config);
     app.disable('x-powered-by');
     app.use('/api/console',parseJSON,consoleRoutes(team,service,access,ai,options.fetchImpl));
@@ -73,6 +75,7 @@ export function createApp(config, options = {}) {
     app.get('/team-projects.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/projects.js',import.meta.url))));
     app.get('/team-skills.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/skills.js',import.meta.url))));
     app.get('/team-history.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/history.js',import.meta.url))));
+    app.get('/team-models.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/panel-models.js',import.meta.url))));
     app.get('/team-changes.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/panel-changes.js',import.meta.url))));
     app.get('/team-preview.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/preview.js',import.meta.url))));
     app.get('/team-live-workspace.js',(req,res)=>res.sendFile(fileURLToPath(new URL('./dashboard/live-workspace.js',import.meta.url))));

@@ -497,6 +497,10 @@ dialog.ai-draft {width:min(38rem,94vw);max-height:85vh;overflow:auto}
 .chat-first .panel-team .chat-agent-row{padding:12px 0;gap:12px}
 .chat-first .panel-team .chat-agent-icon{width:34px;height:34px;font-size:15px}
 .chat-first .panel-team .chat-agent-label{font-size:14px}.chat-first .panel-team .chat-agent-label small{font-size:12px}
+.chat-first .panel-team .chat-agent-label{flex:1;min-width:0}.chat-first .agent-model{color:#c3ccdf!important}
+.chat-first .agent-model>span{display:block}.chat-first .agent-model .model-news{margin-top:4px;color:#ffd88e}.chat-first .agent-model .model-update{margin-top:2px;color:#a7b1c8}
+.chat-first .model-check{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:12px;color:#a7b1c8}
+.chat-first .panel-tab.has-news::before{content:"";position:absolute;top:12px;right:3px;width:6px;height:6px;border-radius:50%;background:#ffd88e}
 .chat-first .agent-standing{flex:none;font-size:12px;color:#a7b1c8}
 .chat-first .agent-standing.done{color:#7fdcaa}.chat-first .agent-standing.done::before{content:"✓ "}
 .chat-first .agent-standing.busy{color:#cbb2ff;font-weight:600}.chat-first .agent-standing.busy::before{content:"● ";animation:standing 1.6s ease-in-out infinite}

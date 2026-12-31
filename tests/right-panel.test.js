@@ -118,6 +118,17 @@ test('project code is only ever shown as text',async()=>{
  assert.ok(!all(host).some(n=>['script','img'].includes(n.tag)));assert.match(host.textContent.replaceAll(' ',''),/<script>alert/);assert.doesNotMatch(source('panel-changes.js'),/innerHTML|insertAdjacentHTML/);
 });
 
+test('the Team tab names each model, flags a newer one and asks the server only when needed',async()=>{
+ const {document,host,make}=(()=>{const body=new Node('body'),tab=new Node('button');tab.id='panel-tab-team';body.append(tab);return {document:{createElement:t=>new Node(t),getElementById:id=>all(body).find(n=>n.id===id)||null},host:body,make:ids=>{const box=new Node();for(const id of ids){const line=new Node('small');line.className='agent-model';line.dataset.agent=id;box.append(line);}body.append(box);return box;}};})();
+ let calls=[],fail=false;const window={},api=async(route,body)=>{calls.push([route,!!body]);if(fail)throw Error('The connection was lost.');return {checkedAt:'2026-12-31T12:00:00Z',problem:false,rows:[{id:'claude-code',model:'claude-opus-5-5',name:'Claude Opus 5.5',source:'last_run',newer:{id:'claude-opus-5.6',name:'Claude Opus 5.6'},update:{installed:'2.1.353',latest:'2.1.358'}},{id:'deepseek',model:'deepseek-flash',name:'DeepSeek Flash',source:'setting',follows:'DeepSeek V4.1 Flash 1214',newer:null},{id:'codex-personal',model:null,newer:null}]};};
+ vm.runInContext(source('panel-models.js'),vm.createContext({document,window,api}));const tab=document.getElementById('panel-tab-team');
+ let box=make(['deepseek','codex-personal','claude-code']);window.workspaceModels.show(box);assert.match(box.textContent,/Checking the model/);await settle();
+ assert.match(box.textContent,/DeepSeek Flash · now DeepSeek V4\.1 Flash 1214/);assert.match(box.textContent,/Claude Opus 5\.5/);assert.match(box.textContent,/Claude Opus 5\.6 is out\. Update Claude Code from 2\.1\.353 to 2\.1\.358/);assert.match(box.textContent,/Model not reported yet/);assert.ok(tab.own.has('has-news'));
+ window.workspaceModels.show(make(['deepseek']));assert.equal(calls.length,1);assert.equal(tab.own.has('has-news'),false);
+ window.workspaceModels.show(box=make(['claude-code']),{ended:true});await settle();assert.equal(calls.length,2);
+ fail=true;all(box).find(n=>n.textContent==='Check again').onclick();await settle();assert.deepEqual(calls.at(-1),['/studio/models/check',true]);assert.match(box.textContent,/connection was lost/);assert.match(box.textContent,/Claude Opus 5\.5/);
+});
+
 function server(t){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'right-panel-')),r=createApp(loadConfig({DATABASE_PATH:path.join(dir,'db.sqlite'),WORKSPACE_DIR:path.join(dir,'projects'),BACKUP_DIR:path.join(dir,'backups'),DEEPSEEK_API_KEY:'fixture-private-key-123456'}),{fetchImpl:async()=>{throw Error('No network');},studioOptions:{schedule(){}}}),studio=r.team.studio;
  t.after(async()=>{await studio.close();r.team.messenger.close();r.db.close();fs.rmSync(dir,{recursive:true,force:true,maxRetries:20,retryDelay:100});});

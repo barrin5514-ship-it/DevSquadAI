@@ -1,3 +1,4 @@
+import {reportedModel} from './model-watch.js';
 import {packetBytes} from './studio-project-context.js';
 import { codexExecutable } from './codex-executable.js';
 import {promisify} from 'node:util';
@@ -37,6 +38,7 @@ export class DemoCliTransport {
    const finish=(code,exitSignal=null,closeObserved=false)=>{if(done)return;done=true;clearTimeout(timer);clearTimeout(idleTimer);clearTimeout(settleTimer);signal?.removeEventListener('abort',stop);let terminal=null;
     if(agent==='claude')for(const line of raw.trim().split(/\r?\n/)){try{const record=JSON.parse(line);if(record.type==='result')terminal=record;}catch{}}
     const nativeLimit=claudeTerminalLimit(terminal);
+    const model=agent==='claude'?reportedModel(raw):null;if(model)emit({model});
     emit({status:termination?'paused':code===0&&!nativeLimit?'completed':'failed',closeObserved,exitSignal:/^SIG[A-Z]+$/.test(exitSignal||'')?exitSignal:null,exitCode:Number.isInteger(code)?code:null,endedAt:new Date().toISOString(),elapsedMs:Date.now()-started,terminationRequested:termination,treeKillConfirmed,treeCaptured:!!identity,descendants});
     if(launchFailure)return failure('launch_failed','launch_failed',true,'launch',code);if(termination)return failure(termination,termination,closeObserved&&treeKillConfirmed,'termination',code);
     if(nativeLimit){

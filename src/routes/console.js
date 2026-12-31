@@ -91,6 +91,8 @@ export function consoleRoutes(team,service,access,ai,transport){
  r.post('/studio/projects/:id/reveal',async(req,res)=>send(res,await team.fileActions.reveal(req.params.id,req.body)));
  r.post('/studio/chats/:id/title',(req,res)=>send(res,team.fileActions.renameSession(req.params.id,req.body)));
  r.post('/studio/nemotron/check',async(req,res)=>{team.fields(req.body,[]);send(res,await new NemotronWorker(team).refresh(AbortSignal.timeout(45000)));});
+ r.get('/studio/models',async(req,res)=>send(res,await team.modelWatch.status()));
+ r.post('/studio/models/check',async(req,res)=>send(res,await team.modelWatch.status({force:true})));
  r.get('/studio/model-health',(req,res)=>send(res,modelHealthSnapshot(team,Date.now(),req.query.chat||null)));
  r.get('/studio',(req,res)=>send(res,team.studio.list()));
  r.get('/studio/chats/:id/events',(req,res)=>team.studio.live.stream(req,res,req.params.id));
