@@ -10,13 +10,15 @@ import {readyMade} from './studio-skills-ready.js';
 const MOST=3,limits={name:80,words:400,text:6000,own:200},now=()=>new Date().toISOString();
 const split=words=>[...new Set(words.split(/[,\n]/).map(w=>w.trim().toLowerCase()).filter(Boolean))];
 const NOTE="Know-how the owner keeps for the team. Use what fits this project. The owner's request, the rules and the blueprint outrank it. Do not add a feature only because a skill mentions it.";
+const LOOK="How the screens should look and work for people. This applies to what people see, not to code without a screen. The owner's request, the rules and the blueprint outrank it. In a small change, keep the look the project already has.";
+const SCREEN=/\.(html?|css|jsx|tsx|vue|svelte)$/i;
 // Whole words only, with or without a plural ending.
 const says=(text,word)=>new RegExp('(?<![\\p{L}\\p{N}])'+word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+')+'(?:e?s)?(?![\\p{L}\\p{N}])','iu').test(text);
 
 export class StudioSkills{
  constructor(studio){this.studio=studio;this.db=studio.db;this.limits=limits;}
  list(){
-  const rows=new Map(this.db.prepare('SELECT * FROM studio_skills ORDER BY name COLLATE NOCASE').all().map(r=>[r.id,r])),shape=(r,ready)=>({id:r.id,name:r.name,words:split(r.words),text:r.text,on:!!r.is_on,builtIn:!!ready,changed:!!ready&&(r.name!==ready.name||r.text!==ready.text||split(r.words).join()!==split(ready.words).join())});
+  const rows=new Map(this.db.prepare('SELECT * FROM studio_skills ORDER BY name COLLATE NOCASE').all().map(r=>[r.id,r])),shape=(r,ready)=>({id:r.id,name:r.name,words:split(r.words),text:r.text,on:!!r.is_on,builtIn:!!ready,screens:!!ready?.screens,changed:!!ready&&(r.name!==ready.name||r.text!==ready.text||split(r.words).join()!==split(ready.words).join())});
   const ready=readyMade.map(k=>shape(rows.get(k.id)||{...k,is_on:1},k)),known=new Set(readyMade.map(k=>k.id));
   return [...ready,...[...rows.values()].filter(r=>!known.has(r.id)).map(r=>shape(r))];
  }
@@ -43,15 +45,24 @@ export class StudioSkills{
   return this.list();
  }
  pick(goal){
-  return this.list().filter(k=>k.on).map(k=>({...k,hits:k.words.length?k.words.filter(w=>says(goal,w)).length:0.5})).filter(k=>k.hits).sort((a,b)=>b.hits-a.hits||Number(a.builtIn)-Number(b.builtIn)).slice(0,MOST).map(({id,name,text})=>({id,name,text}));
+  return this.list().filter(k=>k.on&&!k.screens).map(k=>({...k,hits:k.words.length?k.words.filter(w=>says(goal,w)).length:0.5})).filter(k=>k.hits).sort((a,b)=>b.hits-a.hits||Number(a.builtIn)-Number(b.builtIn)).slice(0,MOST).map(({id,name,text})=>({id,name,text}));
+ }
+ // Used when the request is about a screen, or the project already has one.
+ design(goal,files=[]){
+  const has=files.some(name=>SCREEN.test(name));
+  return this.list().filter(k=>k.on&&k.screens&&(has||!k.words.length||k.words.some(w=>says(goal,w)))).map(({id,name,text})=>({id,name,text}));
  }
  // Chosen once per request, so an edit cannot change a build halfway.
- forRun(job){
-  const goal=job.state.goal,key=hashText(JSON.stringify([goal,job.state.attempt||1]));if(job.state.skills?.key===key)return job;
+ forRun(job,files=[]){
+  const goal=job.state.goal,key=hashText(JSON.stringify([goal,job.state.attempt||1]));if(job.state.design?.key!==key){const items=this.design(goal,files);if(items.length||job.state.design?.items.length)job=this.studio.change(job.id,job.status,{design:{key,items}},'design_chosen');}
+  if(job.state.skills?.key===key)return job;
   const items=this.pick(goal);if(!items.length&&!job.state.skills?.items.length)return job;
   return this.studio.change(job.id,job.status,{skills:{key,items}},'skills_chosen');
  }
- packet(job){const items=job.state.skills?.items;return items?.length?{skills:{note:NOTE,items:items.map(({name,text})=>({name,text}))}}:{};}
+ packet(job){
+  const plain=list=>list.map(({name,text})=>({name,text})),items=job.state.skills?.items,design=job.state.design?.items;
+  return {...(items?.length?{skills:{note:NOTE,items:plain(items)}}:{}),...(design?.length?{design:{note:LOOK,items:plain(design)}}:{})};
+ }
  // Reminders about the team's own paperwork are not lessons.
  // A starting point written from saved findings. No AI is used and nothing is saved.
  lesson(chatId){

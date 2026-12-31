@@ -20,7 +20,7 @@
    let data;try{data=await api('/studio/skills');}catch(error){box.replaceChildren(callout(error.message,true));return;}
    if(!box.isConnected)return;if(message)notify(message);
    const top=panel('Your team’s skills',button('Add a skill',()=>edit({},data.limits,load),'primary'));
-   top.append(p('A skill is a page of know-how. When a request mentions its words, Dev Squad gives it to the Builder, Tester and Reviewer. At most three are used at a time, and the chat shows which. A skill is only text. It cannot run anything.'));
+   top.append(p('A skill is a page of know-how. When a request mentions its words, Dev Squad gives it to the Builder, Tester and Reviewer. At most three are used at a time, plus the design skills when people will see the result on a screen. The chat shows which. A skill is only text. It cannot run anything.'));
    const list=el('ul','skill-list');
    for(const k of data.skills){
     const row=el('li',k.on?'':'off'),on=el('input'),label=el('label','skill-switch'),more=el('details'),actions=el('div','actions');on.type='checkbox';on.checked=k.on;
@@ -29,7 +29,7 @@
     actions.append(button('Change',()=>edit(k,data.limits,load),'quiet'));
     if(!k.builtIn||k.changed)actions.append(button(k.builtIn?'Put the original back':'Remove',()=>window.workspaceControls.confirm(k.builtIn?'Put the original back?':'Remove “'+k.name+'”?',k.builtIn?'Your changes to “'+k.name+'” will be lost.':'This cannot be undone. Finished projects are not affected.',k.builtIn?'Put it back':'Remove skill',async()=>{await api('/studio/skills/'+encodeURIComponent(k.id)+'/remove',{});await load();}),'quiet'));
     more.append(el('summary','','Read it'),el('pre','skill-text',k.text),actions);
-    row.append(label,p((k.builtIn?k.changed?'Came with Dev Squad, changed by you':'Came with Dev Squad':'Yours')+' · '+(k.words.length?'Used when a request mentions: '+k.words.join(', '):'Used in every build'),'hint'),more);list.append(row);
+    row.append(label,p((k.builtIn?k.changed?'Came with Dev Squad, changed by you':'Came with Dev Squad':'Yours')+' · '+(k.words.length?'Used when a request mentions: '+k.words.join(', '):'Used in every build')+(k.screens?' · Also used when the project already has pages':''),'hint'),more);list.append(row);
    }
    top.append(list);box.replaceChildren(top);
   }

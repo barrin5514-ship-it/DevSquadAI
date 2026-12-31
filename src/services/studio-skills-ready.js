@@ -1,5 +1,9 @@
 // Skills that come with Dev Squad. Plain know-how, no commands and no links.
 const skill=(id,name,words,lines)=>({id:'ready-'+id,name,words,text:lines.map(line=>'- '+line).join('\n')});
+// Design skills are used for anything people see on a screen, on top of the
+// ones picked by topic, so a request about prices cannot push them out.
+const screens=(...args)=>({...skill(...args),screens:true});
+const seen='page, website, web site, site, web app, app, screen, dashboard, landing page, shop, store, portal, browser';
 export const readyMade=[
  skill('bookings','Bookings and time slots','booking, book, appointment, reservation, time slot, schedule, calendar',[
   'Check that a slot is free at the moment of saving, in the same step that saves it. Two people can press the button at the same time.',
@@ -54,5 +58,33 @@ export const readyMade=[
   'Decide if the last day of a period is included, and test an entry on that day.',
   'In a CSV, quote commas, quotes and line breaks, and make a cell that starts with = + - or @ harmless.',
   'Try it with no entries, one entry and a few thousand.',
+ ]),
+ screens('look','Pages that look designed',seen,[
+  'If the owner described a look, follow it. The rest of this list only fills gaps.',
+  'Choose the look first: who uses this, what it should feel like, and one idea that belongs to this business alone. A bike shop, a church and a bank should not look alike.',
+  'Avoid the default template: pale page, white rounded boxes with thin gray lines, a purple gradient, a small title, or an emoji used as an icon.',
+  'Pages for customers open with a strong band across the full width, filled with the deep main color or a dark tone, with light text on it. It holds the name, one sentence, the main button and the facts people came for, such as opening hours. Its title is 44 to 72 pixels on a laptop and 34 to 40 on a phone.',
+  'Pages for staff are calm and compact: a slim top bar in the deep main color, then a few key numbers, then the work itself. No big welcome area.',
+  'Write the colors once as named variables: page, raised surface, text, quiet text, line, a deep main color and one bright accent. Mix a little of the main color into the page, line and text colors.',
+  'Give titles their own character with fonts every computer has: Georgia for warm or traditional, a heavy tight system font for bold or technical. Body text is 16 or 17 pixels.',
+  'Do not put everything in a box. Use space, a thin line or a full-width color area to separate parts. Vary the layout, such as one wide part beside a narrow one, so sections do not all look the same.',
+  'Use one spacing scale: 4, 8, 12, 16, 24, 40, 64 and 96 pixels. Leave 64 or more between large sections on a laptop and 40 on a phone.',
+  'Draw icons and pictures as simple inline SVG in one style, only where they help. Use no outside fonts, pictures or files unless the project already has them.',
+  'Give buttons, links and rows a clear hover, pressed, keyboard focus, disabled and selected look. Keep movement short, and switch it off for people who ask for less motion.',
+  'Every page of the same app shares the same colors, buttons, header and menu.',
+ ]),
+ screens('ease','Screens that are easy to use',seen,[
+  'One main action per screen, and it looks like the main action. Everything else is quieter.',
+  'Show records with the same details, such as jobs, orders or bookings, in a real table so every column lines up from row to row. Put amounts on the right with digits of equal width. Each heading must name what is really under it, so check the order of the cells against the headings.',
+  'At phone width, turn each table row into a compact card: name and status on the first line, details under it, and no empty space where a column used to be.',
+  'Filters and small choices sit side by side and wrap to a new line. Never stack them one per line across a phone screen.',
+  'Build for a phone 360 pixels wide first. Set box-sizing to border-box, let nothing scroll sideways, and make things to tap at least 44 pixels tall.',
+  'Check the color of text against what is really behind it. Normal text needs a contrast of at least 4.5 to 1. A general button color can turn text on a card invisible, so check text inside every card and button.',
+  'Use the words, language, spelling and money of the owner. When the owner writes English and names no currency, use dollars.',
+  'Buttons say what they do, such as "Book this time", never "Submit". Link the pages to each other so nobody has to type an address.',
+  'Show what happens at each moment: loading, nothing here yet, something went wrong, and done. Say what to do next. Hide a message area completely while it has nothing to say.',
+  'Never invent facts about the business, such as an address, a phone number, a founding year, awards or reviews. Leave them out, or mark them clearly as an example to replace.',
+  'Do not rely on color alone to show a choice or a mistake. Add words, a mark or a border.',
+  'Reviewer: send work back for text that cannot be read, a page that breaks on a phone, a dead end, or a look the owner asked for that is missing. Personal taste is not a reason to send work back.',
  ]),
 ];
