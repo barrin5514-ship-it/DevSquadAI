@@ -4,6 +4,8 @@ import path from 'node:path';
 import {lookup} from 'node:dns/promises';
 import {randomBytes,createHash} from 'node:crypto';
 import {ApiError} from '../middleware/errors.js';
+import {startEntry} from './studio-start-check.js';
+import {runApp} from './app-runner.js';
 
 const fail=(message,status=400)=>{throw new ApiError(status,message);};
 const entryPath=entry=>'/'+entry.split('/').map(encodeURIComponent).join('/');
@@ -24,7 +26,7 @@ export function previewPath(value){
  return value;
 }
 export class WorkspacePreview {
- constructor(studio,{resolve=lookup,leaseMs=3600000}={}){this.studio=studio;this.resolve=resolve;this.leaseMs=leaseMs;this.sessions=new Map();this.pending=new Set();this.closed=false;}
+ constructor(studio,{resolve=lookup,leaseMs=3600000,run=runApp}={}){this.run=run;this.studio=studio;this.resolve=resolve;this.leaseMs=leaseMs;this.sessions=new Map();this.pending=new Set();this.closed=false;}
  status(id){this.studio.team.store.project(id);const s=this.sessions.get(id);return s?{projectId:id,url:s.url?.origin||null,entry:s.entry||null,generation:s.generation,state:Date.now()>=s.expires?'authorization_required':s.state,message:Date.now()>=s.expires?'Authorization expired. Authorize this preview again.':s.message,expires:s.expires,frame:`/api/console/studio/projects/${id}/preview/frame?generation=${s.generation}`,external:`/api/console/studio/projects/${id}/preview/external?generation=${s.generation}`}:{projectId:id,state:'authorization_required',message:'Open a project HTML file or authorize the exact local URL of a running application server.'};}
  current(id,generation){this.studio.team.store.project(id);const s=this.sessions.get(id);if(!s||s.generation!==generation||Date.now()>=s.expires)fail('Preview authorization expired or belongs to another project.',403);return s;}
  async addresses(url){const records=await this.resolve(url.hostname.replace(/^\[|\]$/g,''),{all:true});if(!records.length||records.some(r=>!loopback(r.address)))fail('The application hostname must resolve only to loopback.',403);return records;}
@@ -61,11 +63,32 @@ export class WorkspacePreview {
    ?{projectId:id,state:'entry_selection_required',entries,message:'Choose an HTML file to preview.'}
    :{projectId:id,state:'no_static_entry',message:'No eligible HTML file was found. Enter the URL of a running application server.'};
  }
+ // An app with its own server is started and shown through the same guarded
+ // connection as a server the owner starts by hand.
+ async openApp(id,project,entry,hub){
+  this.pending.add(id);
+  try{
+   const fingerprint=project.fingerprint(),open=this.sessions.get(id);
+   // Clicking again keeps what was typed into the running app, unless its files changed.
+   if(open?.app?.running()&&open.fingerprint===fingerprint&&open.hub===hub&&Date.now()<open.expires){await this.probe(open);return this.status(id);}
+   this.revoke(id,true);
+   let app;try{app=await this.run(project,entry);}catch(error){fail(this.clean(error.appFailed?error.message:'The app could not be copied and started.'),422);}
+   try{
+    if(this.closed)fail('Preview service is closed.',409);
+    await this.authorizeServer(id,app.url,hub);
+   }catch(error){app.stop();throw error;}
+   const s=this.sessions.get(id);Object.assign(s,{app,fingerprint});
+   s.end=setTimeout(()=>{if(this.sessions.get(id)===s)this.revoke(id,true);},this.leaseMs);s.end.unref();
+   return this.status(id);
+  }finally{this.pending.delete(id);}
+ }
  async authorizeStatic(id,hub,selected){
   this.studio.team.store.project(id);
   if(this.closed)fail('Preview service is closed.',409);
   if(this.pending.has(id))fail('A preview authorization is already in progress for this project.',409);
-  const project=this.studio.root(id),entry=this.selectStaticEntry(id,project,selected);
+  const project=this.studio.root(id),server=selected===undefined?startEntry(project.root):null;
+  if(server)return this.openApp(id,project,server,hub);
+  const entry=this.selectStaticEntry(id,project,selected);
   if(typeof entry!=='string')return entry;
   const page=project.resolve(entry);if(fs.existsSync(page)&&fs.statSync(page).size===0)fail('The page '+entry+' is empty, so there is nothing to show yet.',422);
   this.pending.add(id);
@@ -107,7 +130,7 @@ export class WorkspacePreview {
    throw e;
   }finally{if(fd!==undefined)fs.closeSync(fd);}
  }
- revoke(id,internal=false){this.studio.team.store.project(id);if(!internal&&this.pending.has(id))fail('Wait for the current preview authorization to finish before revoking it.',409);const s=this.sessions.get(id);if(s){s.server.closeAllConnections();s.server.close();this.sessions.delete(id);}}
+ revoke(id,internal=false){this.studio.team.store.project(id);if(!internal&&this.pending.has(id))fail('Wait for the current preview authorization to finish before revoking it.',409);const s=this.sessions.get(id);if(s){clearTimeout(s.end);s.app?.stop();s.server.closeAllConnections();s.server.close();this.sessions.delete(id);}}
  close(){this.closed=true;for(const id of this.sessions.keys())this.revoke(id,true);}
  async request(s,target,method='GET',body=null,headers={}){
   if(Date.now()>=s.expires)fail('Preview authorization expired.',403);previewPath(target);
