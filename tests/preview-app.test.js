@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
 import {once} from 'node:events';
 import {createApp} from '../src/app.js';
 import {loadConfig} from '../src/config/index.js';
@@ -65,4 +66,40 @@ test('the preview lists the app\'s own pages and opens only those',async t=>{
  const frame=await(await fetch(f.hub+v.frame+'&page='+encodeURIComponent('/owner.html'))).text();assert.match(frame,/<iframe[^>]+src="[^"]+\/owner\.html"/);
  for(const page of ['/other.html','//evil.example/','https://evil.example/','/"><script>'])for(const link of [v.frame,v.external]){const r=await fetch(f.hub+link+'&page='+encodeURIComponent(page),{redirect:'manual'});assert.equal(r.status,403,page);}
  const direct=await fetch(f.hub+v.external+'&page='+encodeURIComponent('/owner.html'),{redirect:'manual'});assert.ok(direct.headers.get('location').endsWith('/owner.html'));
+});
+
+// A careful app: it refuses to be framed, and refuses visitors sent by another site.
+const STRICT=`const http=require('node:http');let saved=0;
+http.createServer((q,s)=>{const own='http://'+q.headers.host,site=q.headers['sec-fetch-site'];
+ s.setHeader('X-Frame-Options','DENY');s.setHeader('Referrer-Policy','no-referrer');s.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; form-action 'self'");
+ if(q.headers.origin&&q.headers.origin!==own||site&&!['same-origin','none'].includes(site)){s.statusCode=403;return s.end('Please open this site directly on this computer.');}
+ if(q.method==='POST'){saved++;return s.end('saved '+saved);}
+ if(!['/','/owner'].includes(q.url)){s.statusCode=404;return s.end();}
+ s.setHeader('content-type','text/html');s.end('<title>Strict</title>');}).listen(process.env.PORT,'127.0.0.1');`;
+const strict={'package.json':JSON.stringify({scripts:{start:'node server.js'}}),'server.js':STRICT,'index.html':'<title>Book</title>','owner.html':'<title>Owner</title>'};
+// Node does not resolve *.localhost, so the browser's request is made by hand.
+const visit=(url,{method='GET',headers={}}={})=>new Promise((ok,no)=>{const u=new URL(url),q=http.request({host:'127.0.0.1',port:u.port,path:u.pathname+u.search,method,headers:{host:u.host,...headers}},r=>{let text='';r.on('data',d=>{text+=d;});r.on('end',()=>ok({status:r.statusCode,headers:r.headers,text}));});q.on('error',no);q.end();});
+test('an app that refuses to be framed is still shown in its own project preview, and can be used there',async t=>{
+ const f=await fixture(t,strict),v=(await f.open()).data;assert.equal(v.state,'server_running',v.message);
+ const origin=new URL(/<iframe[^>]+src="([^"]+)"/.exec(await(await fetch(f.hub+v.frame)).text())[1]).origin;
+ const page=await visit(origin+'/',{headers:{referer:f.hub+'/','sec-fetch-site':'cross-site','sec-fetch-dest':'iframe'}});
+ assert.equal(page.status,200);assert.match(page.text,/Strict/);assert.equal(page.headers['x-frame-options'],undefined);
+ const policy=page.headers['content-security-policy'];assert.doesNotMatch(policy,/frame-ancestors 'none'/);assert.match(policy,new RegExp('frame-ancestors '+f.hub));assert.match(policy,/default-src 'self'; form-action 'self'/);
+ assert.equal((await(await fetch(f.route)).json()).data.state,'ready');
+ const saved=await visit(origin+'/',{method:'POST',headers:{origin,'sec-fetch-site':'same-origin'}});assert.equal(saved.text,'saved 1');
+ for(const headers of [{},{referer:'https://evil.example/','sec-fetch-site':'cross-site'},{origin:'https://evil.example','sec-fetch-site':'cross-site'}])assert.equal((await visit(origin+'/',{method:'POST',headers})).status,403);
+});
+test('the new-tab arrow opens an app that refuses visitors sent by another site',async t=>{
+ const f=await fixture(t,strict),v=(await f.open()).data,to=(await fetch(f.hub+v.external,{redirect:'manual'})).headers.get('location');
+ const tab={'sec-fetch-dest':'document','sec-fetch-mode':'navigate'};
+ const page=await visit(to,{headers:{...tab,referer:f.hub+'/','sec-fetch-site':'cross-site'}});assert.equal(page.status,200,page.text);assert.match(page.text,/Strict/);
+ assert.equal((await visit(to,{headers:{...tab,'sec-fetch-site':'none'}})).status,200,'the address can be opened again by hand');
+});
+test('Connect with the address of the app already running keeps it running',async t=>{
+ const f=await fixture(t,strict),v=(await f.open()).data;await fetch(v.url,{method:'POST'});
+ for(const url of [v.url,v.url+'/']){const again=await f.open({url});assert.equal(again.status,200,JSON.stringify(again));assert.equal(again.data.state,'server_running',again.data.message);assert.equal(again.data.app,true);}
+ assert.equal(await(await fetch(v.url,{method:'POST'})).text(),'saved 2');
+});
+test('pages the app serves without .html are offered too',async t=>{
+ const f=await fixture(t,strict);assert.deepEqual((await f.open()).data.pages,[{path:'/',title:'Book'},{path:'/owner',title:'Owner'}]);
 });

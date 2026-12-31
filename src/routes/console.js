@@ -103,7 +103,7 @@ export function consoleRoutes(team,service,access,ai,transport){
  r.post('/studio/projects/:id/preview',async(req,res)=>{team.fields(req.body,['url','revoke','static','entry'],[]);if(req.body.revoke===true){team.preview.revoke(req.params.id);return send(res,team.preview.status(req.params.id));}const hub=`http://${req.headers.host}`;if(req.body.static===true)return send(res,await team.preview.authorizeStatic(req.params.id,hub,req.body.entry));send(res,await team.preview.authorize(req.params.id,req.body.url,hub));});
  r.post('/studio/projects/:id/preview/refresh',async(req,res)=>{team.fields(req.body,['generation']);const s=team.preview.current(req.params.id,req.body.generation);await team.preview.probe(s);send(res,team.preview.status(req.params.id));});
  r.get('/studio/projects/:id/preview/frame',(req,res)=>team.preview.frame(req.params.id,req.query.generation,res,req.query.page));
- r.get('/studio/projects/:id/preview/external',(req,res)=>{const s=team.preview.current(req.params.id,req.query.generation),page=team.preview.page(s,req.query.page);res.redirect(page?(s.app?s.url.origin:s.origin)+page:s.app?s.url.origin+(s.lastPath||'/'):s.origin+(s.entryPath||s.lastPath||'/'));});
+ r.get('/studio/projects/:id/preview/external',(req,res)=>{const s=team.preview.current(req.params.id,req.query.generation),page=team.preview.page(s,req.query.page);res.redirect(team.preview.external(s,page));});
  r.post('/studio/projects',(req,res)=>{team.fields(req.body,['name']);send(res,team.studio.project(req.body),201);});
  const skills=team.studio.skills;
  r.get('/studio/skills',(req,res)=>send(res,{skills:skills.list(),limits:skills.limits}));
