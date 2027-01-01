@@ -5,7 +5,7 @@ import {Router,json,raw} from 'express';
 import {ApiError} from '../middleware/errors.js';
 import {hasVisibleText} from '../middleware/ai-validation.js';
 import {MAX_RECORDING} from './speech.js';
-import {PLAN_FORMAT,PLAN_REQUEST,readPlan,PLAN_OPTIONS,PLAN_SYSTEM,PLANNING_RULES,PLANNING_OPTIONS,planningNote,isPlanning} from './ask-plan.js';
+import {PLAN_FORMAT,PLAN_REQUEST,readPlan,PLAN_OPTIONS,PLAN_SYSTEM,PLANNING_RULES,PLANNING_OPTIONS,planningNote,isPlanning,currentProject} from './ask-plan.js';
 import {webSearch,searchPrompt,SEARCH_RULES} from './web-search.js';
 
 const OLLAMA='http://127.0.0.1:11434';
@@ -110,7 +110,7 @@ export function askRoutes(fetchImpl=fetch,exaKey='',pictures=null,speech=null){
 
  // Writes the chat up as a plan. The owner checks it on the page; nothing is created or started here.
  r.post('/plan',large,async(req,res)=>{
-  const {model,messages}=req.body||{};checkChat({model,messages});
+  const {model}=req.body||{};checkChat({model,messages:req.body?.messages});const messages=currentProject(req.body.messages);
   const stop=new AbortController();res.on('close',()=>stop.abort());
   let reply;
   try{
@@ -126,7 +126,7 @@ export function askRoutes(fetchImpl=fetch,exaKey='',pictures=null,speech=null){
  });
 
  r.post('/chat',large,async(req,res)=>{
-  const {model,messages,web=false}=req.body||{};checkChat({model,messages});
+  const {model,web=false}=req.body||{};checkChat({model,messages:req.body?.messages});const messages=currentProject(req.body.messages);
   if(messages.at(-1).role!=='user')throw new ApiError(400,'That message is empty. Type a question first.');
   if(typeof web!=='boolean')throw new ApiError(400,'Web search must be on or off.');
 

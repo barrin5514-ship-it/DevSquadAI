@@ -6,7 +6,7 @@ const strings=maxItems=>({type:'array',items:{type:'string'},maxItems});
 export const PLAN_OPTIONS={temperature:0,repeat_penalty:1.1,repeat_last_n:256};
 // Replaces the chat model's own instructions, which otherwise end up in the plan.
 export const PLAN_SYSTEM='You write project plans from a chat. Write only what the person in the chat asked for.';
-export const PLAN_FORMAT={type:'object',properties:{about:{type:'string'},must:strings(30),name:{type:'string'},questions:strings(3),tests:strings(12),users:{type:'string'}},required:['about','must','name','questions','tests','users']};
+export const PLAN_FORMAT={type:'object',properties:{about:{type:'string'},must:strings(50),name:{type:'string'},questions:strings(3),tests:strings(12),users:{type:'string'}},required:['about','must','name','questions','tests','users']};
 export const PLAN_REQUEST=`Write up what was planned in this chat as a project plan for programmers who have not seen the chat.
 How to write it. These are notes for you, so never repeat them in the plan:
 - Use what the person asked for or agreed to, and the rules in the latest final plan in the chat. Silently leave out ideas they turned down or did not answer.
@@ -36,7 +36,7 @@ The final plan:
 - Use these parts: What it is. Who uses it. What each page does. Rules. How it runs. How to check it.
 
 How things work, unless they say otherwise:
-- If people share information, or it must still be there later, a small server on the computer saves it in a database. Never save it in the browser.
+- If people share information, or it must still be there later, a small server on the computer saves it in a file or database on the disk, never only in memory. Never save it in the browser.
 - If nothing needs saving, a simple page without a server is enough.
 - The server checks every rule itself, refuses missing details, and sets any prices.
 - When only one person can have something, such as a time slot, the database must stop two people from getting it at the same moment. If it is cancelled, it can be taken and cancelled again.
@@ -56,6 +56,11 @@ const ASK_FIRST=`
 - The server refuses missing details.
 - Each time can have only one booking, even when two people press the button at the same moment.
 - A cancelled time can be booked and cancelled again.)`;
+// A full request for a new project in an old chat starts afresh. Otherwise the earlier
+// project's rules, prices and names end up in the new plan. Changes to a project keep the chat.
+const NEW_PROJECT=/\b(?:plan|build|make|create|design|develop)\b[^.?!\n]{0,40}?\b(?:an?|another|new)\b[^.?!\n]{0,60}\b(?:apps?|web ?sites?|sites?|games?|programs?|calculators?|dashboards?|trackers?)\b/i,A_CHANGE=/\b(?:also|add|change|fix|instead|(?:the|this|my) (?:app|web ?site|site|page|plan|project|game))\b/i;
+const startsProject=m=>m.role==='user'&&m.content.length>=400&&NEW_PROJECT.test(m.content.slice(0,200))&&!A_CHANGE.test(m.content.slice(0,200));
+export const currentProject=messages=>messages.slice(Math.max(0,messages.findLastIndex(startsProject)));
 export function planningNote(messages){
  const said=messages.filter(m=>m.role==='user'),[first]=said;
  if(said.length===1&&!first.files&&!first.images?.length&&first.content.trim().length<120)return ASK_FIRST;
