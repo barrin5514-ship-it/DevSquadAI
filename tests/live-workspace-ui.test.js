@@ -25,3 +25,22 @@ test('progress floods keep one timed line while real events appear and the next 
 test('legacy recovery metadata no longer surfaces a lock warning or reconcile action',async()=>{const f=setup();await Promise.resolve();assert.equal(all(f.root).find(n=>n.tagName==='button'&&n.text==='Reconcile Worker'),undefined);assert.doesNotMatch(f.root.textContent,/Lock retained|folder stays locked/i);assert.ok(f.calls.every(x=>!/(run|reconcile|api-budget)/.test(x)));assert.match(f.root.textContent,/budget limits are off/);assert.ok(!f.root.textContent.includes('Save task API budget'));});
 
 test('live completion redraws owner acceptance controls once without dispatching or accepting work',async()=>{const f=setup();await Promise.resolve();let redraws=0;f.ctx.draw=()=>redraws++;f.ctx.api=async route=>{f.calls.push(route);return {...f.detail,status:'awaiting_owner'};};f.ctx.window.workspaceLive.cleanup();f.ctx.window.workspaceLive.mount(f.state,new N('section'));await new Promise(setImmediate);assert.equal(redraws,1,JSON.stringify({calls:f.calls,text:f.root.textContent,status:f.state.data.studio.chats[0].status}));assert.equal(f.state.data.studio.chats[0].status,'awaiting_owner');f.ctx.window.workspaceLive.cleanup();f.ctx.window.workspaceLive.mount(f.state,new N('section'));await new Promise(setImmediate);assert.equal(redraws,1);assert.ok(f.calls.every(route=>!/(run|accept)/.test(route)));});
+
+test('what the owner closes or opens in the Activity window stays that way as updates arrive',async()=>{
+ const f=setup(),source=f.connections[0];await Promise.resolve();let id=0;
+ const saved=new Map();f.ctx.localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)};
+ const send=(kind,content,root)=>source.onmessage({data:JSON.stringify({id:++id,kind,agent:'deepseek',created_at:'now',content})});
+ const box=(root,name)=>all(root).find(n=>n.tagName==='details'&&n.children[0]?.textContent===name);
+ send('files_saved',{files:[{path:'app.mjs'}]});send('odd_event',{summary:'x'});
+ assert.equal(box(f.root,'Observed file changes').open,true,'open until the owner closes it');
+ box(f.root,'Observed file changes').open=false;box(f.root,'Technical details').open=true;box(f.root,'Other technical events').open=true;
+ send('files_saved',{files:[{path:'more.mjs'}]});source.onerror();source.onopen();
+ assert.match(box(f.root,'Observed file changes').textContent,/more\.mjs/);assert.equal(!!box(f.root,'Observed file changes').open,false);
+ assert.equal(box(f.root,'Technical details').open,true);assert.equal(box(f.root,'Other technical events').open,true);
+ assert.equal(all(f.root).filter(n=>n.tagName==='details'&&n.children[0]?.textContent==='Technical details').filter(n=>n.open).length,1,'only the one that was opened');
+ const next=new N('section');f.ctx.window.workspaceLive.mount(f.state,next);assert.equal(!!box(next,'Observed file changes').open,false,'and when the page is drawn again');
+ const kept=box(next,'Observed file changes');kept.open=true;kept.ontoggle();assert.equal([...saved.values()][0],'open','saved at once, not at the next update');kept.open=false;kept.ontoggle();assert.equal([...saved.values()][0],'closed');
+ // The choice is still there after the page is loaded again.
+ const g=setup();g.ctx.localStorage=f.ctx.localStorage;await Promise.resolve();g.connections[0].onmessage({data:JSON.stringify({id:1,kind:'files_saved',agent:'deepseek',created_at:'now',content:{files:[{path:'a.mjs'}]}})});assert.equal(!!box(g.root,'Observed file changes').open,false);
+ box(g.root,'Observed file changes').open=true;g.connections[0].onerror();assert.equal(box(g.root,'Observed file changes').open,true,'and it can be opened again');
+});
